@@ -1,11 +1,13 @@
 import discord
 from discord.ext import commands
+import asyncio
 import random
-from typing import Optional, List, Dict, Set, Tuple
+import time
+from typing import Optional, List, Dict, Set, Tuple, Any
 from utils.embeds import standard_embed, success_embed, error_embed, info_embed
 from utils.database import db
 from utils.bot_logger import send_bot_log
-from cogs.gw_games import validate_minigame_prize, process_minigame_win
+from cogs.gw_games import validate_minigame_prize, process_minigame_win, TRIVIA_QUESTIONS
 
 # ==========================================
 # WORD & QUESTION DATASETS
@@ -43,6 +45,23 @@ WYR_QUESTIONS = [
     ("Have super speed", "Have telekinesis"),
     ("Play one game forever with friends", "Play every game alone"),
     ("Receive instant delivery on every order", "Get 50% off every purchase forever"),
+]
+
+FASTTYPE_SENTENCES = [
+    "kyoka shop delivers instant nitro and crypto deals every day",
+    "speed typing champion wins the prize before anyone else notices",
+    "never blink when the timer starts or someone steals the drop",
+    "discord community nights are undefeated with fast multiplayer games",
+    "type every single letter accurately to claim the crown first",
+    "accuracy and lightning reflexes beat luck in every chat race",
+]
+
+EXTRA_QUIZ_QUESTIONS = [
+    {"q": "Which port does HTTP traffic use by default?", "options": ["21", "80", "443", "8080"], "answer": 1},
+    {"q": "What does 'LTC' stand for in cryptocurrency?", "options": ["LightToken", "Litecoin", "LinkCoin", "LedgerCoin"], "answer": 1},
+    {"q": "Which planet is known as the Red Planet?", "options": ["Venus", "Mars", "Jupiter", "Saturn"], "answer": 1},
+    {"q": "In Python, which keyword defines an asynchronous coroutine?", "options": ["await", "defer", "async", "yield"], "answer": 2},
+    {"q": "How many squares are on a standard chessboard?", "options": ["48", "56", "64", "72"], "answer": 2},
 ]
 
 HANGMAN_STAGES = [
@@ -111,6 +130,35 @@ def check_connect4_winner(board: List[List[int]], player: int) -> bool:
 
 def format_hangman_word(word: str, guessed: Set[str]) -> str:
     return " ".join(ch if ch in guessed else "\\_" for ch in word)
+
+
+def evaluate_split_steal(choice1: str, choice2: str) -> Tuple[str, str]:
+    """Return outcome ('split', 'p1_steal', 'p2_steal', 'both_steal') and explanation."""
+    c1, c2 = choice1.lower(), choice2.lower()
+    if c1 == "split" and c2 == "split":
+        return "split", "🤝 **BOTH SPLIT!** Both players share the pot 50/50!"
+    if c1 == "steal" and c2 == "split":
+        return "p1_steal", "😈 **BETRAYAL!** Player 1 stole the entire pot!"
+    if c1 == "split" and c2 == "steal":
+        return "p2_steal", "😈 **BETRAYAL!** Player 2 stole the entire pot!"
+    return "both_steal", "💀 **GREED BACKFIRED!** Both chose Steal — nobody gets anything!"
+
+
+def is_valid_wordchain_word(word: str, required_letter: str, used_words: Set[str]) -> Tuple[bool, str]:
+    clean = word.strip().upper()
+    if not clean.isalpha() or len(clean) < 3:
+        return False, "Word must be at least 3 letters (A-Z only)."
+    if required_letter and not clean.startswith(required_letter.upper()):
+        return False, f"Must start with `{required_letter.upper()}`!"
+    if clean in used_words:
+        return False, f"`{clean}` was already used!"
+    return True, clean
+
+
+def calc_wpm(text: str, elapsed_seconds: float) -> int:
+    secs = max(0.5, float(elapsed_seconds))
+    words = len(text) / 5.0
+    return int(round((words / secs) * 60.0))
 
 
 # ==========================================
@@ -847,13 +895,186 @@ class WouldYouRatherView(discord.ui.View):
 
 
 # ==========================================
+# 9. MULTIPLAYER: SPLIT OR STEAL PVP
+# ==========================================
+class SplitStealView(discord.ui.View):
+    def __init__(self, p1: discord.Member, p2: discord.Member, guild_id: int, bet: int, bot=None):
+        super().__init__(timeout=120)
+        self.p1 = p1
+        self.p2 = p2
+        self.guild_id = guild_id
+        self.bet = bet
+        self.bot = bot
+        self.choices: Dict[int, str] = {}
+        self.over = False
+
+    def build_embed(self, outcome_text: Optional[str] = None) -> discord.Embed:
+        p1_stat = "✅ Locked In" if self.p1.id in self.choices else "⏳ Choosing..."
+        p2_stat = "✅ Locked In" if self.p2.id in self.choices else "⏳ Choosing..."
+        pot_str = f"💰 **Total Pot:** `{self.bet * 2:,} coins`" if self.bet > 0 else "🏆 **Bragging Rights Match**"
+        body = (
+            f"👤 {self.p1.mention}: `{p1_stat}`\n"
+            f"👤 {self.p2.mention}: `{p2_stat}`\n"
+            f"{pot_str}\n\n"
+            f"{outcome_text or 'Both players secretly pick **Split** or **Steal**! If both Steal, everyone loses!'}"
+        )
+        return standard_embed(title="😈 Split or Steal", description=body, color=0x57F287 if self.over else 0xFEE75C)
+
+    async def _pick(self, interaction: discord.Interaction, choice: str):
+        if self.over:
+            return await interaction.response.send_message("Game already finished!", ephemeral=True)
+        uid = interaction.user.id
+        if uid not in (self.p1.id, self.p2.id):
+            return await interaction.response.send_message("Only the two duelists can pick!", ephemeral=True)
+        if uid in self.choices:
+            return await interaction.response.send_message(f"You already locked in **{self.choices[uid].title()}**!", ephemeral=True)
+
+        self.choices[uid] = choice
+        if len(self.choices) < 2:
+            await interaction.response.edit_message(embed=self.build_embed(), view=self)
+            return await interaction.followup.send(f"🔒 Secret choice locked: **{choice.title()}**!", ephemeral=True)
+
+        self.over = True
+        for c in self.children:
+            c.disabled = True
+        outcome, summary = evaluate_split_steal(self.choices[self.p1.id], self.choices[self.p2.id])
+        pot = self.bet * 2
+        if pot > 0:
+            if outcome == "split":
+                for p in (self.p1, self.p2):
+                    eco = await db.get_economy(self.guild_id, p.id)
+                    await db.update_economy(self.guild_id, p.id, wallet=eco["wallet"] + self.bet)
+            elif outcome == "p1_steal":
+                eco = await db.get_economy(self.guild_id, self.p1.id)
+                await db.update_economy(self.guild_id, self.p1.id, wallet=eco["wallet"] + pot)
+            elif outcome == "p2_steal":
+                eco = await db.get_economy(self.guild_id, self.p2.id)
+                await db.update_economy(self.guild_id, self.p2.id, wallet=eco["wallet"] + pot)
+
+        reveal = (
+            f"🔓 **{self.p1.display_name}:** `{self.choices[self.p1.id].upper()}`\n"
+            f"🔓 **{self.p2.display_name}:** `{self.choices[self.p2.id].upper()}`\n\n{summary}"
+        )
+        await interaction.response.edit_message(embed=self.build_embed(reveal), view=self)
+        if self.bot and interaction.guild:
+            await send_bot_log(self.bot, interaction.guild, "games", "Split or Steal Finished", f"{self.p1.mention} vs {self.p2.mention}: {outcome}", actor=interaction.user)
+
+    @discord.ui.button(label="Split", style=discord.ButtonStyle.success, emoji="🤝")
+    async def split_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._pick(interaction, "split")
+
+    @discord.ui.button(label="Steal", style=discord.ButtonStyle.danger, emoji="😈")
+    async def steal_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self._pick(interaction, "steal")
+
+
+# ==========================================
+# 10. MULTIPLAYER: HOT POTATO LOBBY & PASS VIEW
+# ==========================================
+class LobbyJoinView(discord.ui.View):
+    def __init__(self, title: str, host: discord.Member, min_players: int = 2, timeout_secs: int = 20):
+        super().__init__(timeout=timeout_secs)
+        self.title = title
+        self.host = host
+        self.min_players = min_players
+        self.players: List[discord.Member] = [host]
+        self.started_early = False
+
+    def build_embed(self, seconds_left: int = 20) -> discord.Embed:
+        roster = ", ".join(p.mention for p in self.players)
+        return standard_embed(
+            title=self.title,
+            description=(
+                f"👑 **Host:** {self.host.mention}\n"
+                f"👥 **Players ({len(self.players)}):** {roster}\n\n"
+                f"Click **Join Game** below! Starting in ~{seconds_left}s..."
+            ),
+            color=0x5865F2,
+        )
+
+    @discord.ui.button(label="Join Game", style=discord.ButtonStyle.success, emoji="🙋")
+    async def join_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if any(p.id == interaction.user.id for p in self.players):
+            return await interaction.response.send_message("You are already in the lobby!", ephemeral=True)
+        if len(self.players) >= 20:
+            return await interaction.response.send_message("Lobby is full (max 20 players)!", ephemeral=True)
+        self.players.append(interaction.user)
+        await interaction.response.edit_message(embed=self.build_embed(), view=self)
+
+
+class HotPotatoPassView(discord.ui.View):
+    def __init__(self, holder: discord.Member, alive: List[discord.Member]):
+        super().__init__(timeout=30)
+        self.holder = holder
+        self.alive = alive
+        self.passed = asyncio.Event()
+        self.next_holder: Optional[discord.Member] = None
+
+    @discord.ui.button(label="💣 Pass the Potato!", style=discord.ButtonStyle.danger, emoji="🥔")
+    async def pass_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.holder.id:
+            return await interaction.response.send_message(f"Only {self.holder.mention} holds the potato right now!", ephemeral=True)
+        candidates = [p for p in self.alive if p.id != self.holder.id]
+        if not candidates:
+            return
+        self.next_holder = random.choice(candidates)
+        button.disabled = True
+        await interaction.response.edit_message(
+            embed=standard_embed(
+                title="🥔 Potato Passed!",
+                description=f"{self.holder.mention} tossed the ticking potato to {self.next_holder.mention}!!",
+                color=0xFEE75C,
+            ),
+            view=self,
+        )
+        self.passed.set()
+
+
+# ==========================================
+# 11. MULTIPLAYER: QUIZ PARTY ROUND VIEW
+# ==========================================
+class QuizPartyRoundView(discord.ui.View):
+    def __init__(self, correct_idx: int, options: List[str], started_at: float):
+        super().__init__(timeout=20)
+        self.correct_idx = correct_idx
+        self.started_at = started_at
+        self.answered: Dict[int, int] = {}
+        self.earned_points: Dict[int, int] = {}
+        labels = ["🇦", "🇧", "🇨", "🇩"]
+        for i, opt in enumerate(options[:4]):
+            btn = discord.ui.Button(label=f"{opt[:70]}", style=discord.ButtonStyle.secondary, emoji=labels[i], row=i // 2)
+            btn.callback = self._make_cb(i)
+            self.add_item(btn)
+
+    def _make_cb(self, idx: int):
+        async def cb(interaction: discord.Interaction):
+            uid = interaction.user.id
+            if uid in self.answered:
+                return await interaction.response.send_message("You already locked your answer for this round!", ephemeral=True)
+            self.answered[uid] = idx
+            if idx == self.correct_idx:
+                elapsed = max(0.0, time.monotonic() - self.started_at)
+                bonus = max(0, int((12.0 - elapsed) * 5))
+                pts = 100 + bonus
+                self.earned_points[uid] = pts
+                await interaction.response.send_message(f"✅ Answer locked! (`+{pts}` pts if time settles)", ephemeral=True)
+            else:
+                self.earned_points[uid] = 0
+                await interaction.response.send_message("🔒 Answer locked!", ephemeral=True)
+        return cb
+
+
+# ==========================================
 # COG COMMANDS
 # ==========================================
 class GamesExtra(commands.Cog):
-    """Interactive arcade, strategy, casino & party minigames."""
+    """Interactive arcade, strategy, casino & multiplayer party minigames."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        self.active_guess_party: Dict[int, Dict[str, Any]] = {}
+        self.active_fasttype: Dict[int, Dict[str, Any]] = {}
+        self.active_wordchain: Dict[int, Dict[str, Any]] = {}
 
     @commands.command(name="connect4", aliases=["c4", "fourinarow"], help="Challenge someone to Connect Four! E.g. $connect4 @user [prize]")
     async def connect4_cmd(self, ctx: commands.Context, opponent: discord.Member, *, prize: Optional[str] = None):
@@ -936,6 +1157,383 @@ class GamesExtra(commands.Cog):
         opt_a, opt_b = random.choice(WYR_QUESTIONS)
         view = WouldYouRatherView(opt_a, opt_b)
         await ctx.send(embed=view.build_embed(), view=view)
+
+    # ==========================================
+    # MULTIPLAYER PARTY & CHAT GAMES
+    # ==========================================
+    @commands.command(
+        name="guessparty",
+        aliases=["gtnparty", "numberrace"],
+        help="Multiplayer multi-round Guess The Number Championship! E.g. $guessparty 3 100 [prize]",
+    )
+    async def guessparty_cmd(self, ctx: commands.Context, rounds: int = 3, max_num: int = 100, *, prize: Optional[str] = None):
+        if ctx.channel.id in self.active_guess_party:
+            return await ctx.send(embed=error_embed("Already Running", "A Guess Party is already active here! Type numbers to play or `$gamestop`."))
+        if prize and not await validate_minigame_prize(ctx, prize):
+            return
+        rounds = max(1, min(rounds, 10))
+        max_num = max(20, min(max_num, 5000))
+        secret = random.randint(1, max_num)
+        self.active_guess_party[ctx.channel.id] = {
+            "round": 1,
+            "total_rounds": rounds,
+            "max_num": max_num,
+            "secret": secret,
+            "scores": {},
+            "starter": ctx.author.id,
+            "prize": prize,
+            "winner_lock": False,
+        }
+        prize_line = f"\n🎁 **Prize:** `{prize}`" if prize else ""
+        await ctx.send(embed=standard_embed(
+            title=f"🔢 Multiplayer Guess Party • Round 1/{rounds}",
+            description=(
+                f"Everyone in chat race to guess the secret number between **1 and {max_num}**!{prize_line}\n\n"
+                f"💡 Bot reacts 🔼 (**Higher**) or 🔽 (**Lower**) to guide everyone live!\n"
+                f"👑 Hosted by {ctx.author.mention} • Win rounds to climb the scoreboard!"
+            ),
+            color=0x57F287,
+        ))
+
+    @commands.command(
+        name="fasttype",
+        aliases=["typerace", "wpm"],
+        help="Multiplayer Speed Typing chat race with live WPM! E.g. $fasttype [prize]",
+    )
+    async def fasttype_cmd(self, ctx: commands.Context, *, prize: Optional[str] = None):
+        if ctx.channel.id in self.active_fasttype:
+            return await ctx.send(embed=error_embed("Already Running", "A typing race is already running here!"))
+        if prize and not await validate_minigame_prize(ctx, prize):
+            return
+        sentence = random.choice(FASTTYPE_SENTENCES)
+        self.active_fasttype[ctx.channel.id] = {
+            "sentence": sentence,
+            "started_at": time.monotonic(),
+            "starter": ctx.author.id,
+            "prize": prize,
+        }
+        prize_line = f"\n🎁 **Prize:** `{prize}`" if prize else ""
+        # Insert zero-width space hint display to discourage blind copy-paste while staying readable
+        spaced = "\u200b".join(list(sentence))
+        await ctx.send(embed=standard_embed(
+            title="⌨️ Multiplayer Fast-Type Race!",
+            description=(
+                f"First person to type this exact phrase in chat wins!{prize_line}\n\n"
+                f"```text\n{spaced}\n```"
+            ),
+            color=0x5865F2,
+        ))
+
+    @commands.command(
+        name="quizparty",
+        aliases=["triviaparty", "kahoot"],
+        help="Multi-round multiplayer Trivia Party with live leaderboard! E.g. $quizparty 5 [prize]",
+    )
+    async def quizparty_cmd(self, ctx: commands.Context, rounds: int = 5, *, prize: Optional[str] = None):
+        if prize and not await validate_minigame_prize(ctx, prize):
+            return
+        pool = list(TRIVIA_QUESTIONS) + list(EXTRA_QUIZ_QUESTIONS)
+        rounds = max(2, min(rounds, len(pool)))
+        chosen = random.sample(pool, rounds)
+        scores: Dict[int, int] = {}
+
+        await ctx.send(embed=info_embed(
+            "🎉 Quiz Party Starting!",
+            f"**{rounds} Rounds** • Click A/B/C/D buttons fast for speed bonus points! Starting in 3 seconds...",
+        ))
+        await asyncio.sleep(3)
+
+        for idx, q in enumerate(chosen, start=1):
+            view = QuizPartyRoundView(q["answer"], q["options"], time.monotonic())
+            embed = standard_embed(
+                title=f"🧠 Quiz Party • Question {idx}/{rounds}",
+                description=f"**{q['q']}**\n\n⏱️ *12 seconds to lock in your answer!*",
+                color=0x5865F2,
+            )
+            msg = await ctx.send(embed=embed, view=view)
+            await asyncio.sleep(12)
+            for item in view.children:
+                item.disabled = True
+            for uid, pts in view.earned_points.items():
+                scores[uid] = scores.get(uid, 0) + pts
+
+            sorted_lb = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:5]
+            lb_str = "\n".join(f"`#{r}` <@{u}> — **{s} pts**" for r, (u, s) in enumerate(sorted_lb, 1)) or "No answers yet"
+            await msg.edit(
+                embed=standard_embed(
+                    title=f"✅ Round {idx}/{rounds} Answer: {q['options'][q['answer']]}",
+                    description=f"**Leaderboard:**\n{lb_str}",
+                    color=0x2ECC71,
+                ),
+                view=view,
+            )
+            if idx < rounds:
+                await asyncio.sleep(3)
+
+        if not scores:
+            return await ctx.send(embed=info_embed("Quiz Party Ended", "Nobody answered any questions!"))
+
+        top_uid, top_pts = max(scores.items(), key=lambda x: x[1])
+        winner = ctx.guild.get_member(top_uid)
+        reward_msg = await process_minigame_win(ctx.guild.id, winner, prize) if (winner and prize) else None
+        extra = f"\n💎 {reward_msg}" if reward_msg else ""
+        lb_lines = "\n".join(f"`#{i}` <@{u}> — **{s} pts**" for i, (u, s) in enumerate(sorted(scores.items(), key=lambda x: x[1], reverse=True)[:10], 1))
+        await ctx.send(embed=success_embed(
+            "🏆 QUIZ PARTY CHAMPION!",
+            f"👑 Winner: <@{top_uid}> with **{top_pts} pts**!{extra}\n\n**Final Standings:**\n{lb_lines}",
+        ))
+        await send_bot_log(self.bot, ctx.guild, "games", "Quiz Party Winner", f"<@{top_uid}> won with {top_pts} pts!", actor=winner)
+
+    @commands.command(
+        name="hotpotato",
+        aliases=["potato", "passbomb"],
+        help="Multiplayer Hot Potato elimination lobby! Join and pass before it explodes! E.g. $hotpotato [prize]",
+    )
+    async def hotpotato_cmd(self, ctx: commands.Context, *, prize: Optional[str] = None):
+        if prize and not await validate_minigame_prize(ctx, prize):
+            return
+        lobby = LobbyJoinView("🥔 Hot Potato Party Lobby!", ctx.author, min_players=2, timeout_secs=20)
+        msg = await ctx.send(embed=lobby.build_embed(20), view=lobby)
+        await asyncio.sleep(20)
+        for c in lobby.children:
+            c.disabled = True
+        try:
+            await msg.edit(view=lobby)
+        except Exception:
+            pass
+
+        alive = list(lobby.players)
+        if len(alive) < 2:
+            return await ctx.send(embed=error_embed("Not Enough Players", "At least 2 players must click **Join Game** to start Hot Potato!"))
+
+        await ctx.send(embed=info_embed("💣 Potato Lit!", f"**{len(alive)} players** entered! Don't get caught holding the potato when the fuse runs out!"))
+        while len(alive) > 1:
+            holder = random.choice(alive)
+            fuse_end = time.monotonic() + random.uniform(7.0, 14.0)
+            while time.monotonic() < fuse_end:
+                rem = max(1.5, fuse_end - time.monotonic())
+                pview = HotPotatoPassView(holder, alive)
+                pmsg = await ctx.send(
+                    embed=standard_embed(
+                        title="💣🥔 HOT POTATO IS TICKING!",
+                        description=f"{holder.mention} has the potato! Click **Pass the Potato!** fast!",
+                        color=0xED4245,
+                    ),
+                    view=pview,
+                )
+                try:
+                    await asyncio.wait_for(pview.passed.wait(), timeout=rem)
+                    if pview.next_holder:
+                        holder = pview.next_holder
+                except asyncio.TimeoutError:
+                    for item in pview.children:
+                        item.disabled = True
+                    try:
+                        await pmsg.edit(view=pview)
+                    except Exception:
+                        pass
+                    break
+            alive = [p for p in alive if p.id != holder.id]
+            await ctx.send(embed=error_embed("💥 BOOM!", f"{holder.mention} got blown up! **{len(alive)}** survivor(s) remaining!"))
+            await asyncio.sleep(2)
+
+        winner = alive[0]
+        reward_msg = await process_minigame_win(ctx.guild.id, winner, prize) if prize else None
+        extra = f"\n💎 {reward_msg}" if reward_msg else ""
+        await ctx.send(embed=success_embed("🏆 HOT POTATO SURVIVOR!", f"🎉 {winner.mention} survived the explosions and won!{extra}"))
+        await send_bot_log(self.bot, ctx.guild, "games", "Hot Potato Winner", f"{winner.mention} won Hot Potato!", actor=winner)
+
+    @commands.command(
+        name="splitsteal",
+        aliases=["sos", "prisoner"],
+        help="Psychological PvP Split or Steal! Both players choose secretly! E.g. $splitsteal @user [bet]",
+    )
+    async def splitsteal_cmd(self, ctx: commands.Context, opponent: discord.Member, bet: int = 0):
+        if opponent.bot or opponent.id == ctx.author.id:
+            return await ctx.send(embed=error_embed("Invalid Opponent", "Challenge another human member!"))
+        bet = max(0, bet)
+        if bet > 0:
+            eco1 = await db.get_economy(ctx.guild.id, ctx.author.id)
+            eco2 = await db.get_economy(ctx.guild.id, opponent.id)
+            if eco1["wallet"] < bet or eco2["wallet"] < bet:
+                return await ctx.send(embed=error_embed("Insufficient Funds", f"Both players need `{bet:,}` coins."))
+            await db.update_economy(ctx.guild.id, ctx.author.id, wallet=eco1["wallet"] - bet)
+            await db.update_economy(ctx.guild.id, opponent.id, wallet=eco2["wallet"] - bet)
+        view = SplitStealView(ctx.author, opponent, ctx.guild.id, bet, bot=self.bot)
+        await ctx.send(embed=view.build_embed(), view=view)
+
+    @commands.command(
+        name="wordchain",
+        aliases=["chainword", "shiritori"],
+        help="Multiplayer Word Chain survival! Take turns naming unused words starting with the last letter! E.g. $wordchain [prize]",
+    )
+    async def wordchain_cmd(self, ctx: commands.Context, *, prize: Optional[str] = None):
+        if ctx.channel.id in self.active_wordchain:
+            return await ctx.send(embed=error_embed("Already Running", "A Word Chain match is already active in this channel!"))
+        if prize and not await validate_minigame_prize(ctx, prize):
+            return
+        lobby = LobbyJoinView("🔤 Multiplayer Word Chain Lobby!", ctx.author, min_players=2, timeout_secs=20)
+        msg = await ctx.send(embed=lobby.build_embed(20), view=lobby)
+        await asyncio.sleep(20)
+        for c in lobby.children:
+            c.disabled = True
+        try:
+            await msg.edit(view=lobby)
+        except Exception:
+            pass
+
+        players = [{"member": m, "lives": 2} for m in lobby.players]
+        if len(players) < 2:
+            return await ctx.send(embed=error_embed("Not Enough Players", "At least 2 players must click **Join Game** to start Word Chain!"))
+
+        used_words: Set[str] = set()
+        curr_letter = random.choice("ABCDEGHLMNPRSTW")
+        state = {
+            "active": True,
+            "players": players,
+            "idx": 0,
+            "letter": curr_letter,
+            "used": used_words,
+            "future": None,
+        }
+        self.active_wordchain[ctx.channel.id] = state
+
+        await ctx.send(embed=info_embed("🔤 Word Chain Started!", f"**{len(players)} players** • 2 lives each • 12s per turn!"))
+        try:
+            while state["active"] and len(players) > 1:
+                state["idx"] %= len(players)
+                current = players[state["idx"]]
+                member = current["member"]
+                loop = asyncio.get_running_loop()
+                state["future"] = loop.create_future()
+
+                await ctx.send(
+                    f"🔗 {member.mention} (`{'❤️'*current['lives']}`) — Type a word starting with **`{state['letter']}`** (12s)!"
+                )
+                try:
+                    word = await asyncio.wait_for(state["future"], timeout=12.0)
+                    state["used"].add(word)
+                    state["letter"] = word[-1]
+                    state["idx"] += 1
+                except asyncio.TimeoutError:
+                    current["lives"] -= 1
+                    if current["lives"] <= 0:
+                        players.pop(state["idx"])
+                        await ctx.send(f"💥 {member.mention} ran out of time and is **ELIMINATED**! ({len(players)} left)")
+                    else:
+                        await ctx.send(f"⏰ {member.mention} timed out! (`{'❤️'*current['lives']}` left)")
+                        state["idx"] += 1
+        finally:
+            state["active"] = False
+            self.active_wordchain.pop(ctx.channel.id, None)
+
+        if len(players) == 1:
+            winner = players[0]["member"]
+            reward_msg = await process_minigame_win(ctx.guild.id, winner, prize) if prize else None
+            extra = f"\n💎 {reward_msg}" if reward_msg else ""
+            await ctx.send(embed=success_embed("🏆 WORD CHAIN CHAMPION!", f"👑 {winner.mention} outlasted everyone (`{len(used_words)}` words chained)!{extra}"))
+            await send_bot_log(self.bot, ctx.guild, "games", "Word Chain Winner", f"{winner.mention} won ({len(used_words)} words)!", actor=winner)
+
+    @commands.command(name="gamestop", aliases=["stopgame"], help="Stop active Guess Party, Fast-Type, or Word Chain game in this channel.")
+    @commands.has_permissions(manage_messages=True)
+    async def gamestop_cmd(self, ctx: commands.Context):
+        stopped = []
+        if ctx.channel.id in self.active_guess_party:
+            del self.active_guess_party[ctx.channel.id]
+            stopped.append("Guess Party")
+        if ctx.channel.id in self.active_fasttype:
+            del self.active_fasttype[ctx.channel.id]
+            stopped.append("Fast-Type")
+        if ctx.channel.id in self.active_wordchain:
+            self.active_wordchain[ctx.channel.id]["active"] = False
+            stopped.append("Word Chain")
+        if stopped:
+            await ctx.send(embed=info_embed("Games Stopped", f"Ended active game(s): **{', '.join(stopped)}**."))
+        else:
+            await ctx.send(embed=info_embed("No Active Games", "No chat-multiplayer games running in this channel."))
+
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        if message.author.bot or not message.guild:
+            return
+        ch_id = message.channel.id
+        content = (message.content or "").strip()
+
+        # 1. Guess Party chat listener
+        gp = self.active_guess_party.get(ch_id)
+        if gp and not gp.get("winner_lock") and content.isdigit():
+            guess = int(content)
+            secret = gp["secret"]
+            if guess == secret:
+                gp["winner_lock"] = True
+                uid = message.author.id
+                gp["scores"][uid] = gp["scores"].get(uid, 0) + 1
+                rnd = gp["round"]
+                total = gp["total_rounds"]
+                lb = "\n".join(f"`#{i}` <@{u}> — **{s}** win(s)" for i, (u, s) in enumerate(sorted(gp["scores"].items(), key=lambda x: x[1], reverse=True)[:5], 1))
+                if rnd >= total:
+                    del self.active_guess_party[ch_id]
+                    top_uid, top_wins = max(gp["scores"].items(), key=lambda x: x[1])
+                    winner = message.guild.get_member(top_uid)
+                    reward_msg = await process_minigame_win(message.guild.id, winner, gp["prize"]) if (winner and gp["prize"]) else None
+                    extra = f"\n💎 {reward_msg}" if reward_msg else ""
+                    await message.channel.send(embed=success_embed(
+                        f"🏆 GUESS PARTY CHAMPION • Round {rnd}/{total} Solved (`{secret}`)!",
+                        f"🎉 {message.author.mention} guessed **{secret}**!\n\n👑 **Overall Winner:** <@{top_uid}> (`{top_wins}` round wins){extra}\n\n**Standings:**\n{lb}",
+                    ))
+                    await send_bot_log(self.bot, message.guild, "games", "Guess Party Winner", f"<@{top_uid}> won the {total}-round Guess Party!", actor=winner)
+                else:
+                    gp["round"] = rnd + 1
+                    gp["secret"] = random.randint(1, gp["max_num"])
+                    gp["winner_lock"] = False
+                    await message.channel.send(embed=success_embed(
+                        f"✅ Round {rnd}/{total} Won by {message.author.display_name}! (Answer: {secret})",
+                        f"🔢 **Next Round ({gp['round']}/{total}) STARTED!** Guess a new number from **1 to {gp['max_num']}**!\n\n**Scoreboard:**\n{lb}",
+                    ))
+            elif guess < secret:
+                try:
+                    await message.add_reaction("🔼")
+                except Exception:
+                    pass
+            else:
+                try:
+                    await message.add_reaction("🔽")
+                except Exception:
+                    pass
+
+        # 2. Fast-Type chat listener
+        ft = self.active_fasttype.get(ch_id)
+        if ft and content.lower() == ft["sentence"].lower():
+            del self.active_fasttype[ch_id]
+            elapsed = time.monotonic() - ft["started_at"]
+            wpm = calc_wpm(ft["sentence"], elapsed)
+            reward_msg = await process_minigame_win(message.guild.id, message.author, ft["prize"]) if ft["prize"] else None
+            extra = f"\n💎 {reward_msg}" if reward_msg else ""
+            await message.channel.send(embed=success_embed(
+                "⌨️ FAST-TYPE WINNER!",
+                f"👑 {message.author.mention} typed it in **`{elapsed:.2f}s`** (**`{wpm} WPM`**)!{extra}",
+            ))
+            await send_bot_log(self.bot, message.guild, "games", "Fast-Type Winner", f"{message.author.mention} finished at {wpm} WPM!", actor=message.author)
+
+        # 3. Word Chain chat listener
+        wc = self.active_wordchain.get(ch_id)
+        if wc and wc.get("active") and wc.get("players"):
+            curr = wc["players"][wc["idx"] % len(wc["players"])]["member"]
+            if message.author.id == curr.id:
+                ok, res = is_valid_wordchain_word(content, wc["letter"], wc["used"])
+                if ok:
+                    fut = wc.get("future")
+                    if fut and not fut.done():
+                        fut.set_result(res)
+                        try:
+                            await message.add_reaction("✅")
+                        except Exception:
+                            pass
+                else:
+                    try:
+                        await message.add_reaction("❌")
+                    except Exception:
+                        pass
 
 
 async def setup(bot: commands.Bot):

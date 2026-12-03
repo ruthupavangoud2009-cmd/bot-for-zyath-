@@ -82,12 +82,19 @@ from cogs.games_extra import (
     DuelView,
     HangmanView,
     HighLowView,
+    HotPotatoPassView,
+    LobbyJoinView,
     MemoryView,
     MinesView,
+    QuizPartyRoundView,
+    SplitStealView,
     WordleView,
     WouldYouRatherView,
+    calc_wpm,
     check_connect4_winner,
+    evaluate_split_steal,
     format_hangman_word,
+    is_valid_wordchain_word,
     score_wordle_guess,
 )
 from cogs.help import (
@@ -324,6 +331,19 @@ class TestGamesAndHelpSuite(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(format_hangman_word("KYOKA", {"K", "A"}), "K \\_ \\_ K A")
 
+        # Multiplayer helpers: Split/Steal, WordChain, WPM
+        self.assertEqual(evaluate_split_steal("split", "split")[0], "split")
+        self.assertEqual(evaluate_split_steal("steal", "split")[0], "p1_steal")
+        self.assertEqual(evaluate_split_steal("split", "steal")[0], "p2_steal")
+        self.assertEqual(evaluate_split_steal("steal", "steal")[0], "both_steal")
+
+        ok_wc, w = is_valid_wordchain_word("apple", "A", {"ANT"})
+        self.assertTrue(ok_wc)
+        self.assertEqual(w, "APPLE")
+        self.assertFalse(is_valid_wordchain_word("ant", "A", {"ANT"})[0])
+        self.assertFalse(is_valid_wordchain_word("banana", "A", set())[0])
+        self.assertGreater(calc_wpm("hello world speed test", 4.0), 40)
+
     async def test_game_views_instantiate_within_discord_limits(self):
         p1 = _mock_member(1, "Player1")
         p2 = _mock_member(2, "Player2")
@@ -337,6 +357,10 @@ class TestGamesAndHelpSuite(unittest.IsolatedAsyncioTestCase):
             MemoryView(p1),
             DuelView(p1, p2, 1, 50),
             WouldYouRatherView("Option A", "Option B"),
+            SplitStealView(p1, p2, 1, 100),
+            LobbyJoinView("Hot Potato Lobby", p1),
+            HotPotatoPassView(p1, [p1, p2]),
+            QuizPartyRoundView(1, ["A", "B", "C", "D"], 1.0),
         ]
         for v in views:
             self.assertLessEqual(len(v.children), 25)
