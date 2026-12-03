@@ -104,7 +104,10 @@ class KyokaBot(commands.Bot):
             "cogs.legit",
             "cogs.customer",
             "cogs.purchase_panel",
-            "cogs.shop_commands"
+            "cogs.shop_commands",
+            "cogs.shop_pro",
+            "cogs.bot_logs",
+            "cogs.games_extra",
         ]
 
         for ext in initial_extensions:
@@ -185,8 +188,21 @@ async def on_command_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.CheckFailure):
         return await ctx.send(embed=error_embed("Access Denied", "You do not have permission to run this command."))
 
-    # Log unexpected errors to console
+    # Log unexpected errors to console & unified bot logs
     print(f"{Fore.RED}[COMMAND ERROR in {ctx.command}]{Style.RESET_ALL} {error}")
+    if ctx.guild:
+        try:
+            from utils.bot_logger import send_bot_log
+            await send_bot_log(
+                bot,
+                ctx.guild,
+                "errors",
+                f"Command Error • ${ctx.command}",
+                f"**User:** {ctx.author.mention}\n**Channel:** {ctx.channel.mention}\n```py\n{str(error)[:900]}\n```",
+                actor=ctx.author,
+            )
+        except Exception:
+            pass
 
 if __name__ == "__main__":
     if not TOKEN or TOKEN == "your_bot_token_here":

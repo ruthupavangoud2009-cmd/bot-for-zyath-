@@ -130,6 +130,18 @@ class CreateTicketModal(discord.ui.Modal):
             return await interaction.response.send_message(embed=error_embed("Failed to Create Ticket", str(e)), ephemeral=True)
 
         await db.create_ticket_record(guild.id, ticket_channel.id, user.id, category_name)
+        try:
+            from utils.bot_logger import send_bot_log
+            await send_bot_log(
+                interaction.client,
+                guild,
+                "tickets",
+                f"Ticket Opened • {category_name}",
+                f"{user.mention} created {ticket_channel.mention}\n**Subject:** `{self.subject.value}`",
+                actor=user,
+            )
+        except Exception:
+            pass
         await interaction.response.send_message(embed=success_embed("Ticket Created", f"Your ticket has been created at {ticket_channel.mention}!"), ephemeral=True)
 
         mention_str = user.mention
@@ -236,6 +248,19 @@ class TicketControlsView(discord.ui.View):
             f"Ticket was closed by {interaction.user.mention}.\nUse the buttons below to re-open, save transcript, leave a vouch, or delete."
         )
         await interaction.channel.send(embed=close_embed, view=TicketClosedControlsView())
+        try:
+            from utils.bot_logger import send_bot_log
+            await send_bot_log(
+                interaction.client,
+                interaction.guild,
+                "tickets",
+                f"Ticket Closed • #{interaction.channel.name}",
+                f"Closed by {interaction.user.mention} (Ticket Owner: <@{record['user_id']}>).",
+                color=0xFEE75C,
+                actor=interaction.user,
+            )
+        except Exception:
+            pass
 
     @discord.ui.button(label="Claim", style=discord.ButtonStyle.success, emoji="🙋‍♂️", custom_id="ticket_claim_btn")
     async def claim_btn(self, interaction: discord.Interaction, button: discord.ui.Button):

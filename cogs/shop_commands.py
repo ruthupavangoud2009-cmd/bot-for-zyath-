@@ -7,6 +7,8 @@ from utils.embeds import standard_embed, success_embed, error_embed, info_embed,
 from utils.database import db
 from utils.ltc import get_ltc_price, verify_ltc_payment, shorten_address, get_ltc_qr_url
 from utils.deal_logger import log_deal_completed
+from utils.bot_logger import send_bot_log
+from utils.shop_pricing import calculate_order_pricing, format_pricing_lines
 
 class ShopCommands(commands.Cog):
     """Complete premium shop command suite covering products, orders, cart, coupons, and staff tools."""
@@ -102,6 +104,28 @@ class ShopCommands(commands.Cog):
         """View detailed information for a specific product."""
         await self.show_product_info(ctx, name_or_id)
 
+    @product_group.command(name="search")
+    async def product_search_cmd(self, ctx: commands.Context, *, query: str):
+        """Search shop products by name, category, or description."""
+        matches = await db.search_shop_items(ctx.guild.id, query)
+        if not matches:
+            return await ctx.send(embed=info_embed("No Matches", f"No products matched `{query}`."))
+        lines = [f"• `#{i['id']}` **{i['name']}** — `{i['price']}` (`{i['category']}`)" for i in matches[:15]]
+        await ctx.send(embed=standard_embed(title=f"🔍 Search Results • {query}", description="\n".join(lines), color=0x5865F2))
+
+    @product_group.command(name="edit")
+    @commands.has_permissions(administrator=True)
+    async def product_edit_cmd(self, ctx: commands.Context, item_id: int, field: str, *, value: str):
+        """Edit a product field. Usage: $product edit <ID> <name|price|category|description> <value>"""
+        key = {"title": "name", "cost": "price", "cat": "category", "desc": "description"}.get(field.lower().strip(), field.lower().strip())
+        if key not in {"name", "price", "category", "description"}:
+            return await ctx.send(embed=error_embed("Invalid Field", "Use: `name`, `price`, `category`, or `description`."))
+        ok = await db.update_shop_item(ctx.guild.id, item_id, **{key: value.strip()})
+        if not ok:
+            return await ctx.send(embed=error_embed("Not Found", f"Product `#{item_id}` not found."))
+        await send_bot_log(self.bot, ctx.guild, "shop", f"Product Edited • #{item_id}", f"Updated `{key}` -> `{value.strip()}`.", actor=ctx.author)
+        await ctx.send(embed=success_embed("Product Updated", f"Product `#{item_id}` field `{key}` updated to `{value.strip()}`."))
+
     @product_group.command(name="stock")
     async def product_stock_cmd(self, ctx: commands.Context, *, product_name: str = None):
         """View digital stock inventory for products."""
@@ -142,16 +166,90 @@ class ShopCommands(commands.Cog):
 
     @commands.command(name="cart")
     async def cart_cmd(self, ctx: commands.Context, action: str = None, item_id: int = None, quantity: int = 1):
-        """View or manage your shopping cart. Usage: $cart, $cart add <ID> [qty], $cart clear"""
-        if action == "add" and item_id:
-            await db.add_to_cart(ctx.guild.id, ctx.author.id, item_id, quantity)
-            return await ctx.send(embed=success_embed("Added to Cart", f"Added `{quantity}x` of item `#{item_id}` to your cart."))
-        elif action == "clear":
+        """View, manage, or checkout your shopping cart. Usage: $cart, $cart add <ID> [qty], $cart checkout, $cart clear"""
+        act = action.lower().strip() if action else None
+        if act == "add" and item_id:
+            item = await db.get_shop_item(item_id)
+            if not item or int(item["guild_id"]) != ctx.guild.id:
+                return await ctx.send(embed=error_embed("Not Found", f"No shop item found with ID `#{item_id}`."))
+            qty = max(1, min(quantity, 50))
+            await db.add_to_cart(ctx.guild.id, ctx.author.id, item_id, qty)
+            return await ctx.send(embed=success_embed("Added to Cart", f"Added `{qty}x` **{item['name']}** (`{item['price']}`) to your cart."))
+        elif act == "clear":
             await db.clear_cart(ctx.guild.id, ctx.author.id)
             return await ctx.send(embed=success_embed("Cart Cleared", "Your shopping cart is now empty."))
-        elif action == "remove" and item_id:
+        elif act in ("remove", "del", "rm") and item_id:
             await db.remove_from_cart(ctx.guild.id, ctx.author.id, item_id)
             return await ctx.send(embed=success_embed("Removed", f"Removed item `#{item_id}` from your cart."))
+        elif act == "checkout":
+            cart_items = await db.get_cart(ctx.guild.id, ctx.author.id)
+            if not cart_items:
+                return await ctx.send(embed=error_embed("Cart Empty", "Add items with `$cart add <Item ID>` before checking out."))
+            total = 0.0
+            summary_parts = []
+            total_qty = 0
+            for ci in cart_items:
+                price_str = str(ci["price"]).replace("$", "").replace("USD", "").replace(",", "").strip()
+                try:
+                    p = float(price_str)
+                except Exception:
+                    p = 5.0
+                total += p * ci["quantity"]
+                total_qty += ci["quantity"]
+                summary_parts.append(f"{ci['name']} x{ci['quantity']}")
+
+            pricing = await calculate_order_pricing(ctx.guild.id, ctx.author.id, total, consume_coupon=True)
+            total = pricing["final_usd"]
+            disc_lines = format_pricing_lines(pricing)
+            discount_note = f"\n{disc_lines}" if disc_lines else ""
+
+            ltc_price = await get_ltc_price()
+            total_ltc = round(total / ltc_price, 6)
+            cfg = await db.get_shop_config(ctx.guild.id)
+            shop_addr = cfg.get("ltc_address")
+            if not shop_addr:
+                methods = await db.get_payment_methods(ctx.guild.id)
+                for m in methods:
+                    if "ltc" in m["method_name"].lower() or "litecoin" in m["method_name"].lower():
+                        shop_addr = m["address"]
+                        break
+                if not shop_addr and methods:
+                    shop_addr = methods[0]["address"]
+            shop_addr = shop_addr or "ltc1q9k9v4k9905h237nvw7m7q4p683n6g72xdf0v9m"
+
+            combined_name = ", ".join(summary_parts)[:120]
+            order = await db.create_shop_order(
+                guild_id=ctx.guild.id,
+                user_id=ctx.author.id,
+                product_name=combined_name,
+                quantity=total_qty,
+                total_usd=total,
+                total_ltc=total_ltc,
+                payment_method="Litecoin",
+                ltc_address=shop_addr,
+                ticket_channel_id=ctx.channel.id,
+            )
+            await db.clear_cart(ctx.guild.id, ctx.author.id)
+            await send_bot_log(
+                self.bot, ctx.guild, "shop", f"Cart Checkout • {order['order_id']}",
+                f"{ctx.author.mention} checked out `{combined_name}` for `${total:.2f}` (`{total_ltc:.6f} LTC`).",
+                actor=ctx.author,
+            )
+            qr_url = get_ltc_qr_url(shop_addr, total_ltc)
+            embed = standard_embed(
+                title=f"🧾 Cart Checkout Invoice • {order['order_id']}",
+                description=(
+                    f"🛒 **Items:** {combined_name}{discount_note}\n"
+                    f"💵 **Total USD:** `${total:.2f} USD`\n"
+                    f"🪙 **Total LTC:** `{total_ltc:.6f} LTC`\n"
+                    f"🧾 **Receipt ID:** `{order['receipt_id']}`\n\n"
+                    f"**LTC Payment Address:**\n```{shop_addr}```\n"
+                    f"*Track anytime with `$track {order['order_id']}` or complete inside `$shoppanel`!*"
+                ),
+                color=0x2ECC71,
+                image=qr_url,
+            )
+            return await ctx.send(embed=embed)
 
         cart_items = await db.get_cart(ctx.guild.id, ctx.author.id)
         if not cart_items:
@@ -167,9 +265,16 @@ class ShopCommands(commands.Cog):
                 p = 5.0
             sub = p * ci["quantity"]
             total += sub
-            desc += f"• **{ci['name']}** (x{ci['quantity']}) — `${sub:.2f}`\n"
+            desc += f"• `#{ci['item_id']}` **{ci['name']}** (x{ci['quantity']}) — `${sub:.2f}`\n"
 
-        desc += f"\n**Total:** `${total:.2f} USD`\n*Open a ticket on `$shoppanel` to complete checkout.*"
+        coupon = await db.get_active_coupon(ctx.guild.id, ctx.author.id)
+        coupon_str = ""
+        if coupon:
+            pct = float(coupon["discount_percent"])
+            final = round(total * (1.0 - pct / 100.0), 2)
+            coupon_str = f"\n🎟️ **Active Coupon `{coupon['code']}` ({pct}% OFF):** `${final:.2f} USD`"
+
+        desc += f"\n**Subtotal:** `${total:.2f} USD`{coupon_str}\n*Run `$cart checkout` now or open a ticket via `$shoppanel`!*"
         embed = standard_embed(title=f"🛒 {ctx.author.display_name}'s Shopping Cart", description=desc, color=0x2ECC71)
         await ctx.send(embed=embed)
 
@@ -306,30 +411,40 @@ class ShopCommands(commands.Cog):
     # ==========================================
     @commands.command(name="coupon")
     @commands.has_permissions(administrator=True)
-    async def coupon_cmd(self, ctx: commands.Context, action: str, code: str = None, discount: float = 10.0):
-        """Create or inspect discount promo codes. Usage: $coupon create <CODE> <percent>"""
-        if action == "create" and code:
-            cid = await db.create_coupon(ctx.guild.id, code, discount)
+    async def coupon_cmd(self, ctx: commands.Context, action: str = "list", code: str = None, discount: float = 10.0):
+        """Create, list, or inspect discount promo codes. Usage: $coupon create <CODE> <percent>"""
+        act = action.lower().strip()
+        if act == "create" and code:
+            await db.create_coupon(ctx.guild.id, code, discount)
+            await send_bot_log(self.bot, ctx.guild, "shop", f"Coupon Created • {code.upper()}", f"{discount}% discount promo code created.", actor=ctx.author)
             await ctx.send(embed=success_embed("Coupon Created", f"Coupon **`{code.upper()}`** created for `{discount}%` off!"))
-        elif action == "view" and code:
+        elif act == "view" and code:
             c = await db.get_coupon(ctx.guild.id, code)
             if not c:
                 return await ctx.send(embed=error_embed("Not Found", f"Coupon `{code}` not found."))
             await ctx.send(embed=info_embed("Coupon Details", f"• **Code:** `{c['code']}`\n• **Discount:** `{c['discount_percent']}%`\n• **Uses:** `{c['uses_count']}/{c['max_uses']}`"))
+        elif act == "list":
+            coupons = await db.list_coupons(ctx.guild.id)
+            if not coupons:
+                return await ctx.send(embed=info_embed("Promo Coupons", "No coupons created yet. Use `$coupon create <CODE> <percent>`."))
+            lines = [f"• `{c['code']}` — **{c['discount_percent']}% OFF** (`{c['uses_count']}/{c['max_uses']}` used)" for c in coupons[:15]]
+            await ctx.send(embed=standard_embed(title="🎟️ Store Promo Coupons", description="\n".join(lines), color=0xFEE75C))
         else:
-            await ctx.send(embed=info_embed("Coupon Usage", "`$coupon create <CODE> <discount_percent>`\n`$coupon view <CODE>`"))
+            await ctx.send(embed=info_embed("Coupon Usage", "`$coupon create <CODE> <discount_percent>`\n`$coupon view <CODE>`\n`$coupon list`"))
 
     @commands.command(name="redeem")
     async def redeem_cmd(self, ctx: commands.Context, code: str):
-        """Redeem a store coupon code for order discounts."""
+        """Redeem a store coupon code and apply it automatically to your next checkout."""
         c = await db.get_coupon(ctx.guild.id, code)
         if not c:
             return await ctx.send(embed=error_embed("Invalid Coupon", "That coupon code does not exist."))
         if c["uses_count"] >= c["max_uses"]:
             return await ctx.send(embed=error_embed("Expired Coupon", "This promo code has reached its maximum usage limit."))
+        await db.set_active_coupon(ctx.guild.id, ctx.author.id, c["code"], float(c["discount_percent"]))
         await ctx.send(embed=success_embed(
-            "Coupon Verified",
-            f"🎉 Coupon **`{c['code']}`** is active!\nYou receive **{c['discount_percent']}% OFF** on your next purchase ticket!"
+            "Coupon Applied to Your Account",
+            f"🎉 Coupon **`{c['code']}`** is now active on your next checkout!\n"
+            f"You will automatically receive **{c['discount_percent']}% OFF** on your next purchase ticket or `$cart checkout`!"
         ))
 
     # ==========================================

@@ -1,118 +1,61 @@
 import discord
 from discord.ext import commands
-from utils.embeds import standard_embed, COLOR_PRIMARY
-from utils.database import db
+from typing import List, Tuple, Dict, Any
+from utils.embeds import standard_embed, error_embed, info_embed
 
-MODULES = {
-    "moderation": {
-        "title": "🛡️ Moderation Commands",
-        "description": "Essential moderation commands to secure and organize your server.",
-        "emoji": "🛡️",
-        "color": 0xED4245,
-        "commands": [
-            ("`$kick @user [reason]`", "Kick a user from the server."),
-            ("`$ban @user [reason]`", "Ban a user permanently from the server."),
-            ("`$unban <user_id> [reason]`", "Unban a user by their user ID."),
-            ("`$mute @user <duration> [reason]`", "Timeout a member (e.g. `10m`, `1h`, `7d`)."),
-            ("`$unmute @user`", "Remove timeout from a member."),
-            ("`$warn @user [reason]`", "Issue an official logged warning to a member."),
-            ("`$warnings @user`", "View all warning records for a member."),
-            ("`$clearwarnings @user`", "Clear all warning records for a member."),
-            ("`$purge <amount> [@user]`", "Bulk delete between 1 and 100 messages."),
-            ("`$lock [channel] [reason]`", "Lock channel permissions to prevent members from chatting."),
-            ("`$unlock [channel]`", "Unlock a previously locked channel."),
-            ("`$slowmode <seconds> [channel]`", "Set channel message slowmode rate."),
-            ("`$nick @user <nickname>`", "Change or reset a member's nickname."),
-            ("`$role <add/remove> @user @role`", "Assign or remove a role from a user."),
-            ("`$setmodlog #channel`", "Configure the moderation audit log channel.")
-        ]
-    },
-    "tickets": {
-        "title": "🎫 Ultra-Modular Ticket System",
-        "description": "Fully modular, interactive tickets with custom categories, buttons, dropdowns, routing, modals, and invoices.",
-        "emoji": "🎫",
-        "color": 0x5865F2,
-        "commands": [
-            ("`$ticketpanel [#channel]`", "Deploy the dynamic modular ticket panel with dropdown & buttons."),
-            ("`$addcategory <name> | [emoji] | [desc]`", "Create or update a custom modular ticket category."),
-            ("`$delcategory <name>`", "Delete a modular ticket category from the server."),
-            ("`$categories`", "List all active modular ticket categories with routing details."),
-            ("`$setcategorychannel <name> <#cat>`", "Route a specific category to its own Discord category channel."),
-            ("`$setcategoryrole <name> <@role>`", "Assign a specific staff alert role to a category."),
-            ("`$resetticketcategories`", "Reset categories back to default 4 modules."),
-            ("`$setticketcategory <#category>`", "Set server default Discord category for tickets."),
-            ("`$setticketrole <@role>`", "Set server default staff role for tickets."),
-            ("`$setticketlogs <#channel>`", "Set transcript and ticket audit archive channel."),
-            ("`$createembed [#channel]`", "Open interactive custom embed creator modal."),
-            ("`$invoice <amount> <method> [product]`", "Send official order payment invoice inside a ticket."),
-            ("`$ticket close`", "Close the current active ticket channel."),
-            ("`$ticket transcript`", "Generate and save a complete HTML and text transcript."),
-            ("`$ticket add @user`", "Add a member to the current ticket."),
-            ("`$ticket remove @user`", "Remove a member from the current ticket."),
-            ("`$ticket claim`", "Claim ticket as assigned staff handler."),
-            ("`$ticket priority <low|med|high|urgent>`", "Set ticket priority level."),
-            ("`$ticket rename <new-name>`", "Rename the current ticket channel."),
-            ("`$ticket alert [message]`", "Ping ticket creator with a high-priority alert notification."),
-            ("`$ticket stats`", "View server ticket resolution metrics.")
-        ]
-    },
-    "vouches": {
-        "title": "⭐ Vouch System & Leaderboard",
-        "description": "Track member reputation, review history, leaderboards, and star ratings.",
-        "emoji": "⭐",
-        "color": 0xFEE75C,
-        "commands": [
-            ("`$vouch @user [1-5 stars] <comment>`", "Submit a verified reputation vouch for a trader/member."),
-            ("`$vouches [@user]` / `$rep`", "View total vouches, star rating, and recent feedback for a user."),
-            ("`$vouchlb` / `$vlb`", "View the ranked top vouched members leaderboard in the server."),
-            ("`$vouchinfo <vouch_id>`", "View full metadata for a specific vouch."),
-            ("`$delvouch <vouch_id>`", "Staff command to delete a false or inappropriate vouch."),
-            ("`$vouchstats`", "View server-wide vouch metrics and averages."),
-            ("`$importvouches @user <count>`", "Admin command to credit legacy vouches for migration."),
-            ("`$setvouchchannel #channel`", "Set the official channel where new vouches are broadcasted.")
-        ]
-    },
+MODULES: Dict[str, Dict[str, Any]] = {
     "shop": {
         "title": "🛒 Shop & Storefront",
-        "description": "Storefront catalog, interactive purchase panel, and shop settings.",
+        "description": "Browse catalog, search products, save wishlists, view combo bundles, and run 1-click setup.",
         "emoji": "🛒",
         "color": 0x2ECC71,
         "commands": [
-            ("`$shop [category]` / `/shop`", "Browse the server shop with dropdown ordering and quick links."),
-            ("`$shoppanel` / `/shop panel`", "Deploy the customizable purchase panel matching reference."),
-            ("`$setshopname <Name>`", "Configure official store branding name (e.g. Kyoka Shop)."),
+            ("`$shop [category|search]` / `$store` / `/shop`", "Browse paginated store catalog with live stock, search, cart & wishlist buttons."),
+            ("`$shopsetup`", "Admin 1-click Setup Wizard modal/menu for shop name, LTC wallet, channels & staff role."),
+            ("`$shoppanel`", "Deploy the customizable purchase panel with instant Buy Ticket button."),
+            ("`$shopstats`", "View shop revenue, order counts, top sellers & low-stock alerts."),
+            ("`$wishlist [add|remove|clear] [id]` / `$wl`", "Save favorite items and get notified when restocked."),
+            ("`$bundles` / `$bundle add|remove`", "View or manage discounted product combo bundles."),
+            ("`$flashsale [start|stop]` / `$sale`", "Launch timed store-wide flash sales applied automatically at checkout."),
+            ("`$mysterybox [open|create|remove]` / `$mbox`", "Create or open loot Mystery Boxes using Store Credit!"),
+            ("`$shopfaq [add|remove]` / `$faq`", "Interactive Shop FAQ dropdown for instant buyer answers."),
+            ("`$recentorders` / `$proofs`", "Live verified completed sales ticker feed."),
             ("`$tos` / `$terms` / `/tos`", "View shop Terms of Service, warranty, and refund policy."),
-            ("`$settos <text>`", "Set custom shop Terms of Service and warranty."),
-            ("`$restock [#channel] [@everyone] <Item> | <Price> | [Details]`", "Broadcast restock alert with 1-click buy button.")
-        ]
+            ("`$restock [#ch] [@everyone] <Item> | <Price> | [Details]`", "Broadcast restock alert with 1-click Buy button and wishlist alerts."),
+        ],
     },
     "products": {
         "title": "📦 Product Management",
-        "description": "Create, edit, inspect, and remove shop catalog products.",
+        "description": "Create, edit, search, inspect, and remove shop catalog products.",
         "emoji": "📦",
         "color": 0x2ECC71,
         "commands": [
-            ("`$product list` / `/product list`", "List all products available in the shop catalog."),
-            ("`$product info <Name/ID>` / `/product info`", "View detailed specifications and price for a product."),
-            ("`$product add <Name> | <Price> | [Cat] | [Desc]`", "Add a new product to the shop inventory."),
-            ("`$product remove <ID>` / `$shopdel`", "Remove a product from the shop catalog by ID."),
+            ("`$product list [category]` / `/product list`", "List products available in the shop catalog."),
+            ("`$product info <Name/ID>` / `/product info`", "View detailed specs, price, and stock for a product."),
+            ("`$product search <query>`", "Search catalog products by name, category, or description."),
+            ("`$product add <Name> | <Price> | [Cat] | [Desc]`", "Add a new product to shop inventory."),
+            ("`$product edit <ID> <field> <value>`", "Edit an existing product's name, price, category, or description."),
+            ("`$product remove <ID>` / `$shopremove` / `$shopdel`", "Remove a product from the catalog by ID."),
             ("`$product stock [name]` / `/product stock`", "Check live digital stock counts across products."),
-            ("`$shopadd <Name> | <Price> | [Cat] | [Desc]`", "Classic command to add an item to the storefront."),
-            ("`$shoplist`", "Admin overview of all shop items and IDs.")
-        ]
+            ("`$shopadd <Name> | <Price> | [Cat] | [Desc]`", "Quick-add a product to the storefront."),
+            ("`$shopedit <ID> [field value]`", "Open an interactive product editor modal or edit fields inline."),
+            ("`$shoplist`", "Admin overview of all shop items and IDs."),
+        ],
     },
     "purchases": {
         "title": "🛍️ Purchases & Shopping Cart",
-        "description": "Instant purchases, product variations, and shopping cart management.",
+        "description": "Instant purchases, shopping cart, promo coupons, and cart checkout.",
         "emoji": "🛍️",
         "color": 0x2ECC71,
         "commands": [
             ("`$buy [product]` / `/buy`", "Initiate purchase flow for a product."),
-            ("`$cart` / `/cart`", "View items currently in your shopping cart."),
-            ("`$cart add <item_id> [qty]`", "Add products to your cart before checkout."),
-            ("`$cart remove <item_id>`", "Remove an item from your shopping cart."),
-            ("`$cart clear`", "Empty your shopping cart.")
-        ]
+            ("`$cart` / `/cart`", "View items in your cart and active coupon discount."),
+            ("`$cart add <item_id> [qty]`", "Add products to your shopping cart."),
+            ("`$cart remove <item_id>`", "Remove an item from your cart."),
+            ("`$cart checkout`", "Convert your cart into an order & LTC invoice (applies redeemed coupons!)."),
+            ("`$cart clear`", "Empty your shopping cart."),
+            ("`$redeem <CODE>` / `/redeem`", "Apply a promo coupon code to your next checkout."),
+        ],
     },
     "orders": {
         "title": "📋 Orders & Tracking",
@@ -120,15 +63,15 @@ MODULES = {
         "emoji": "📋",
         "color": 0x2ECC71,
         "commands": [
-            ("`$order view <order_id>` / `/order view`", "Inspect order status, blockchain payment, and receipts."),
-            ("`$order history [@user]` / `/order history`", "View previous purchases and receipts for a customer."),
-            ("`$track <order_or_receipt_id>` / `/track`", "Track the live status of an order or receipt ID in real time."),
-            ("`$receipt <receipt_id>` / `/receipt`", "View verified cryptographic receipt certificate for a trade."),
+            ("`$order view <order_id>` / `/order`", "Inspect order status, blockchain payment, and receipt."),
+            ("`$order history [@user]` / `/orders`", "View previous purchases and receipts for a customer."),
+            ("`$track <order_or_receipt_id>` / `/track`", "Track the live status of an order or receipt ID."),
+            ("`$receipt <receipt_id>` / `/receipt`", "View verified receipt details for a transaction."),
             ("`$order claim <order_id>`", "Staff: claim a pending purchase ticket."),
-            ("`$order complete <order_id>`", "Staff: mark an order fulfilled and trigger deal completion log."),
-            ("`$order cancel <order_id>`", "Cancel a pending purchase ticket."),
-            ("`$order refund <order_id>`", "Admin: record an official order refund.")
-        ]
+            ("`$order complete <order_id>`", "Staff: mark an order fulfilled and post deal log."),
+            ("`$order cancel <order_id>`", "Cancel a pending purchase order."),
+            ("`$order refund <order_id>`", "Admin: record an official order refund."),
+        ],
     },
     "payments": {
         "title": "💳 Payments & Gateways",
@@ -137,47 +80,49 @@ MODULES = {
         "color": 0x2ECC71,
         "commands": [
             ("`$payment` / `$wallets` / `/payment`", "Display accepted payment methods and verified wallet addresses."),
-            ("`$setpayment <Name> | <Address> | [Note]`", "Add or update an official payment gateway."),
-            ("`$delpayment [ID or Name]`", "Delete a payment gateway by ID, Name, or interactive dropdown."),
-            ("`$setshopltc <address>`", "Configure shop receiving Litecoin address for automated invoices.")
-        ]
+            ("`$setpayment <Name> | <Address> | [Note]`", "Add or update an official payment gateway (or modal if omitted)."),
+            ("`$delpayment [ID or Name]`", "Delete a payment gateway by ID, Name, or dropdown."),
+            ("`$setshopltc <address>`", "Configure shop receiving Litecoin address for automated invoices."),
+        ],
     },
     "ltc": {
         "title": "🪙 Litecoin (LTC) Payments & Wallet Tracking",
-        "description": "Send direct on-chain LTC payments, manage your wallet, and track blockchain transactions live.",
+        "description": "Send direct on-chain LTC payments, manage your wallet, and track blockchain transactions.",
         "emoji": "🪙",
         "color": 0x345C9C,
         "commands": [
-            ("`$pay <address|@user> <amount> [ltc] [-y]` / `/pay`", "Send direct on-chain LTC payment or off-chain Discord transfer. (e.g. `$pay addy 1$ ltc` or `$pay addy 0.05 ltc`)."),
-            ("`$wallet` / `/wallet`", "Open Kyoka Wallet Dashboard: balances, deposit address, and payment key status."),
-            ("`$wallet setkey <wif>` / `/wallet setkey`", "Link your Litecoin private key (AES-256 encrypted) to pay directly from Discord."),
-            ("`$wallet deposit` / `/wallet deposit`", "Display your personal Litecoin deposit address and QR code."),
-            ("`$wallet withdraw <address> <amount>`", "Withdraw funds from your deposit balance to an external LTC address."),
-            ("`$wallet removekey`", "Purge your private signing key from the bot database."),
-            ("`$ltc link <address>` / `/ltc link`", "Link your public Litecoin wallet (supports legacy, segwit, bech32)."),
-            ("`$ltc balance [@user]` / `/ltc balance`", "Check the actual blockchain balance of your linked wallet."),
-            ("`$ltc price` / `/ltc price`", "View live LTC/USD price updated across public exchanges."),
-            ("`$ltc portfolio` / `/ltc portfolio`", "Display your balance and live estimated USD valuation."),
-            ("`$ltc transactions` / `/ltc transactions`", "Show recent incoming and outgoing blockchain transactions."),
-            ("`$ltc unlink` / `/ltc unlink`", "Disconnect your linked wallet from your profile."),
-            ("`$ltc address` / `/ltc address`", "Display your or another member's linked LTC address."),
-            ("`$ltc check <address>` / `/ltc check`", "Audit any public Litecoin address directly on the blockchain."),
-            ("`$ltc status <txid>` / `/ltc status`", "Inspect confirmation count and block status of any LTC transaction.")
-        ]
+            ("`$pay <address|@user> <amount> [ltc] [-y]` / `/pay`", "Send direct on-chain LTC payment or Discord balance transfer."),
+            ("`$wallet` / `/wallet`", "Open Kyoka Wallet Dashboard: balances, deposit address, and key status."),
+            ("`$wallet setkey <wif>`", "Link encrypted Litecoin private key to pay from Discord."),
+            ("`$wallet deposit`", "Display personal Litecoin deposit address and QR code."),
+            ("`$wallet withdraw <address> <amount>`", "Withdraw funds to an external LTC address."),
+            ("`$wallet removekey`", "Purge private signing key from database."),
+            ("`$wallet help`", "View quick Litecoin wallet setup & safety instructions."),
+            ("`$ltc link <address>` / `/ltc`", "Link your public Litecoin wallet address."),
+            ("`$ltc balance [@user]`", "Check blockchain balance of a linked wallet."),
+            ("`$ltc price`", "View live LTC/USD exchange rate."),
+            ("`$ltc portfolio`", "Display balance and USD valuation."),
+            ("`$ltc transactions`", "Show recent incoming/outgoing LTC transactions."),
+            ("`$ltc unlink`", "Unlink your Litecoin wallet from your profile."),
+            ("`$ltc address [@user]`", "Show linked LTC address."),
+            ("`$ltc check <address>`", "Audit any public LTC address on-chain."),
+            ("`$ltc status <txid>`", "Inspect confirmation count & status of an LTC TXID."),
+        ],
     },
     "purchase_tickets": {
         "title": "🎫 Purchase Tickets",
-        "description": "Private customer purchase channels, invoice generation, and ticket controls.",
+        "description": "Private customer purchase channels, coupons in checkout, and ticket controls.",
         "emoji": "🎫",
         "color": 0x5865F2,
         "commands": [
-            ("`$ticket close` / `/ticket close`", "Close the current active purchase ticket channel."),
-            ("`$ticket transcript` / `/ticket transcript`", "Generate and save a complete HTML and text transcript."),
-            ("`$ticket add @user`", "Add a member or co-buyer to the ticket."),
-            ("`$ticket remove @user`", "Remove a member from the ticket channel."),
+            ("`$shoppanel [#channel]`", "Deploy interactive purchase ticket launcher panel."),
+            ("`$ticket close` / `/ticket close`", "Close the current active purchase ticket."),
+            ("`$ticket transcript` / `/ticket transcript`", "Generate HTML and text transcript."),
+            ("`$ticket add @user`", "Add a member to the ticket."),
+            ("`$ticket remove @user`", "Remove a member from the ticket."),
             ("`$ticket claim`", "Claim ticket as assigned staff handler."),
-            ("`$shopsupport [details]`", "Open a private support ticket for order assistance.")
-        ]
+            ("`$shopsupport [details]`", "Get 24/7 customer support panel info."),
+        ],
     },
     "feedback": {
         "title": "⭐ Customer Feedback & Reviews",
@@ -185,12 +130,12 @@ MODULES = {
         "emoji": "⭐",
         "color": 0xFEE75C,
         "commands": [
-            ("`$feedback review <order_id>` / `/feedback review`", "Submit a 5-star rating and written review for a completed order."),
-            ("`$feedback stats` / `/feedback stats`", "View shop customer satisfaction metrics and total review counts."),
-            ("`$feedback user [@user]` / `/feedback user`", "Inspect all reviews written by a specific customer."),
+            ("`$feedback review <order_id>` / `/feedback`", "Submit a 5-star rating and review for a completed order."),
+            ("`$feedback stats`", "View shop customer satisfaction metrics."),
+            ("`$feedback user [@user]`", "Inspect all reviews written by a customer."),
             ("`$feedback delete <review_id>`", "Staff only: delete a fraudulent review."),
-            ("`$setfeedbackchannel #channel`", "Configure the official channel where customer feedback is posted.")
-        ]
+            ("`$setfeedbackchannel #channel`", "Set channel where customer reviews are posted."),
+        ],
     },
     "legit": {
         "title": "✨ Legit Counter & Vouch System",
@@ -198,15 +143,13 @@ MODULES = {
         "emoji": "✨",
         "color": 0x57F287,
         "commands": [
-            ("`$legit` / `/legit`", "View the current store legitimacy score and total verified vouches."),
-            ("`$legit panel [#channel]` / `/legit panel`", "Deploy the 'Is Kyoka Shop Trusted?' panel with Legit & CheckT buttons."),
-            ("`$legit check` / `/legit check`", "Inspect the complete paginated ledger of users who vouched."),
+            ("`$legit` / `/legit`", "View current store legitimacy score and total verified vouches."),
+            ("`$legit panel [#channel]`", "Deploy the 'Is Shop Trusted?' panel with Legit & CheckT buttons."),
+            ("`$legit name <shop_name>`", "Set custom shop display name on the legit trust panel."),
+            ("`$legit check`", "Inspect paginated ledger of users who vouched."),
             ("`$legit remove @user`", "Staff only: remove a fraudulent vouch."),
             ("`$legit reset`", "Admin only: reset all legit vouches."),
-            ("`$vouch @user [1-5 stars] <comment>`", "Submit a verified vouch for a community trader."),
-            ("`$vouches [@user]` / `$rep`", "View member vouches and reputation rating."),
-            ("`$vouchlb` / `$vlb`", "View the top vouched seller leaderboard.")
-        ]
+        ],
     },
     "deal_logs": {
         "title": "🤝 Deal Completed Logs",
@@ -214,10 +157,10 @@ MODULES = {
         "emoji": "🤝",
         "color": 0x2ECC71,
         "commands": [
-            ("`$setdeallog #channel`", "Configure the official channel for green Deal Completed embeds."),
+            ("`$setdeallog #channel`", "Set official channel for green Deal Completed embeds."),
             ("`$track <receipt_id>`", "Verify receipt authenticity and customer lifetime spend."),
-            ("`$mercy @buyer @seller <amount> <details>`", "Post an official Middleman deal completion receipt.")
-        ]
+            ("`$mercy @buyer @seller <amount> <details>`", "Post an official Middleman deal completion receipt."),
+        ],
     },
     "customer": {
         "title": "👤 Customer Management",
@@ -225,25 +168,29 @@ MODULES = {
         "emoji": "👤",
         "color": 0x2ECC71,
         "commands": [
-            ("`$customer profile [@user]` / `/customer profile`", "View customer CRM profile: spend, completed orders, loyalty tier."),
-            ("`$customer spend [@user]` / `/customer spend`", "View total verified lifetime spending for a customer."),
-            ("`$customer orders [@user]` / `/customer orders`", "View full purchase history for a customer."),
-            ("`$customer feedback [@user]` / `/customer feedback`", "View all customer reviews written by a user."),
-            ("`$customer leaderboard` / `$customerlb`", "View the top customer spending leaderboard.")
-        ]
+            ("`$customer profile [@user]` / `/customer`", "View customer CRM profile: spend, orders & loyalty tier."),
+            ("`$customer spend [@user]`", "View verified lifetime spending for a customer."),
+            ("`$customer orders [@user]`", "View full purchase history for a customer."),
+            ("`$customer feedback [@user]`", "View customer reviews written by a user."),
+            ("`$customer leaderboard` / `$customerlb`", "View top customer spending leaderboard."),
+            ("`$loyalty [@user]` / `$loyalty setup|remove`", "View VIP Loyalty tier progress, auto-discounts & VIP roles."),
+            ("`$storecredit [@user]` / `$storecredit add|remove`", "Check or manage USD Store Credit balances for instant checkout."),
+            ("`$giftcard [create|redeem|send|list]` / `$gc`", "Create, redeem, or gift USD Store Credit gift cards."),
+            ("`$referral [claim @user]` / `$ref`", "Track buyer referrals and credit friends who invited you."),
+        ],
     },
     "staff_tools": {
         "title": "🛡️ Staff Order Processing",
-        "description": "Staff order dashboard, claiming, fulfillment, and digital delivery.",
+        "description": "Staff order dashboard, claiming, fulfillment, and revenue stats.",
         "emoji": "🛡️",
         "color": 0x5865F2,
         "commands": [
             ("`$shopstaff` / `/staff`", "View pending orders awaiting staff fulfillment."),
-            ("`$shopstaff claim <order_id>` / `/staff claim`", "Claim a pending order to handle delivery."),
-            ("`$shopstaff complete <order_id>` / `/staff complete`", "Complete an order and trigger deal logs."),
-            ("`$shopstaff deliver <order_id> <content>`", "Directly deliver digital credentials/accounts to customer."),
-            ("`$shopstaff stats` / `/staff stats`", "View store revenue, daily sales, and top selling products.")
-        ]
+            ("`$shopstaff claim <order_id>`", "Claim a pending order to handle delivery."),
+            ("`$shopstaff complete <order_id>`", "Complete an order and trigger deal logs."),
+            ("`$shopstaff deliver <order_id> <content>`", "Deliver digital credentials/accounts directly to buyer."),
+            ("`$shopstaff stats`", "View revenue, daily sales, and top selling products."),
+        ],
     },
     "admin_tools": {
         "title": "⚙️ Shop Admin & Settings",
@@ -251,29 +198,164 @@ MODULES = {
         "emoji": "⚙️",
         "color": 0xED4245,
         "commands": [
-            ("`$setshopname <Name>`", "Configure shop branding title (default: Kyoka Shop)."),
+            ("`$shopsetup`", "Interactive Setup Wizard to configure everything in 1 screen."),
+            ("`$setshopname <Name>` / `$shopname <Name>`", "Configure shop branding title (default: Kyoka Shop)."),
             ("`$setshopltc <address>`", "Set official shop Litecoin payment address."),
-            ("`$setdeallog #channel`", "Set the deal-log channel for completed receipts."),
-            ("`$setfeedbackchannel #channel`", "Set the customer feedback channel."),
-            ("`$coupon create <CODE> <percent>`", "Create a store discount promo code."),
-            ("`$redeem <CODE>` / `/redeem`", "Redeem a promo code for purchase discounts."),
-            ("`$settos <text>`", "Set shop Terms of Service.")
-        ]
+            ("`$setdeallog #channel`", "Set deal-log channel for completed receipts."),
+            ("`$setfeedbackchannel #channel`", "Set customer feedback channel."),
+            ("`$coupon create <CODE> <percent>` / `/coupon`", "Create promo codes (also `$coupon view <CODE>`, `$coupon list`)."),
+            ("`$settos <text>`", "Set shop Terms of Service."),
+        ],
+    },
+    "bot_logs": {
+        "title": "📋 Unified Bot Logs",
+        "description": "Set ONE channel to automatically log commands, shop orders, moderation, messages, members, tickets, games & errors.",
+        "emoji": "📋",
+        "color": 0x5865F2,
+        "commands": [
+            ("`$setbotlogs [#channel]` / `$setbotlog`", "Instantly set your master Bot Logs channel and verify with a test embed."),
+            ("`$botlogs` / `/botlogs`", "Open interactive Log Dashboard with Channel Picker & Category Toggles."),
+            ("`$botlogs channel #channel`", "Change the destination Bot Log channel."),
+            ("`$botlogs toggle <category|all>`", "Toggle `commands`, `shop`, `moderation`, `messages`, `members`, `tickets`, `games`, `errors`, `server`."),
+            ("`$botlogs enable [all]` / `$botlogs disable`", "Turn bot logging ON or PAUSE logging cleanly."),
+            ("`$botlogs test`", "Send a diagnostic test embed into your configured Bot Log channel."),
+            ("`$botlogs reset`", "Clear the log channel and reset category toggles to defaults."),
+        ],
     },
     "ai": {
         "title": "🤖 AI Store & Ticket Manager",
-        "description": "24/7 intelligent automated shop assistant. Answers customer tickets when sellers are offline, scans stock, and gives real-time inventory updates.",
+        "description": "24/7 AI assistant for tickets, live inventory scanning, and instant answers.",
         "emoji": "🤖",
         "color": 0x5865F2,
         "commands": [
-            ("`$ai <question>` / `$ask`", "Ask the AI Shop Assistant any question directly."),
-            ("`$stock` / `$inventory`", "View real-time live stock counts of all products."),
-            ("`$airestock <Item> [list/.txt]`", "AI stock scanner: feed raw accounts/keys or attach file to auto-count and import stock."),
+            ("`$ai <question>` / `$ask`", "Ask the AI Store Assistant any question directly."),
+            ("`$stock` / `$inventory` / `/stock`", "View real-time stock counts across all products."),
+            ("`$airestock <Item> [list/.txt]`", "Feed raw accounts/keys or attach .txt to auto-import stock."),
             ("`$clearstock <Item>`", "Purge stock records for a specific product."),
             ("`$aimanager <on|off>` / `$aitoggle`", "Toggle automated AI offline ticket assistance."),
-            ("`$aisettings`", "View current AI Assistant configuration and stock metrics."),
-            ("`$aisetprompt <text>`", "Set custom personality or store instructions for the AI.")
-        ]
+            ("`$aisettings`", "View current AI Assistant configuration."),
+            ("`$aisetprompt <text>`", "Set custom personality or store rules for the AI."),
+        ],
+    },
+    "games_extra": {
+        "title": "🕹️ Arcade, Strategy & PvP Games",
+        "description": "Interactive button & modal games with Economy wagering and prize support!",
+        "emoji": "🕹️",
+        "color": 0xE91E63,
+        "commands": [
+            ("`$connect4 @user [prize]` / `$c4`", "Interactive 7x6 Connect Four board with PvP turns and prize support."),
+            ("`$mines [bet] [bombs]` / `$minesweeper`", "20-tile minefield grid: uncover 💎 gems, raise multiplier & Cash Out!"),
+            ("`$wordle [prize]` / `$wordguess`", "Classic 5-letter, 6-try Wordle with 🟩🟨⬛ tile feedback."),
+            ("`$hangman [prize]` / `$hm`", "Interactive Hangman with gallows art, letter modal & full-word solve."),
+            ("`$highlow [bet]` / `$hl`", "Predict Higher/Lower on cards (2–14) to grow your cashout streak!"),
+            ("`$memory` / `$pairs`", "4x4 Emoji Pair Memory match game."),
+            ("`$duel @user [bet]` / `$pvp`", "Turn-based RPG PvP battle (Attack, Special, Defend, Heal)."),
+            ("`$wouldyourather` / `$wyr`", "Interactive 2-button community Would You Rather poll."),
+        ],
+    },
+    "games": {
+        "title": "🎮 GW Event Mini-Games",
+        "description": "Giveaway & chat event games with automatic payouts and channel locks.",
+        "emoji": "🎮",
+        "color": 0x57F287,
+        "commands": [
+            ("`$gtn <min> <max> [prize]` / `/gtn`", "Start Guess The Number with live ➕/➖ hints."),
+            ("`$gtnhint` / `$gtnstatus` / `$gtnstop`", "Drop clue, check current range & guess count, or stop GTN."),
+            ("`$blacktea [prize]` / `$blackteastop`", "Word-bomb elimination tournament (3 lives, 10s timer!)."),
+            ("`$roulette [prize]`", "Russian Roulette: 6 chambers, last survivor wins!"),
+            ("`$tictactoe @user [prize]` / `$ttt`", "Interactive 3x3 Tic-Tac-Toe button duel."),
+            ("`$rps [@user] [prize]`", "Rock Paper Scissors against bot or challenger."),
+            ("`$blackjack [prize]` / `$bj`", "Casino Blackjack 21 against the Dealer."),
+            ("`$scramble [prize]` / `$scramblestop`", "First to unscramble the word wins!"),
+            ("`$drop [delay_sec] [prize]` / `/drop`", "Fast-reaction claim button drop."),
+            ("`$mathrace [difficulty] [prize]` / `$mathstop`", "First to solve arithmetic problem wins!"),
+            ("`$rumble [lobby_time] [prize]`", "Battle Royale elimination tournament."),
+            ("`$trivia [prize]`", "4-button Trivia speed race."),
+            ("`$rollgw [time] [prize]`", "High-roll 1-100 dice contest."),
+            ("`$hack @user` / `$whisper @user <msg>`", "Simulated cyber hack animation & secret button whisper."),
+            ("`$gunlock` / `$glock`", "Staff quick channel unlock / lock controls."),
+        ],
+    },
+    "giveaways": {
+        "title": "🎁 Ultimate Giveaways Suite",
+        "description": "Persistent giveaways with live countdowns, role requirements, and rerolls.",
+        "emoji": "🎁",
+        "color": 0x5865F2,
+        "commands": [
+            ("`$gstart <time> [winners] <prize>`", "Start a giveaway (e.g. `$gstart 10m 1w Nitro --role @VIP`)."),
+            ("`$gend <message_id>`", "End an active giveaway early and pick winners."),
+            ("`$greroll <message_id> [count]`", "Reroll new winner(s) from entrants."),
+            ("`$glist`", "List all active giveaways in this server."),
+            ("`$gcancel <message_id>`", "Cancel a giveaway without drawing winners."),
+        ],
+    },
+    "economy": {
+        "title": "💰 Virtual Economy & Casino",
+        "description": "Banking, daily streaks, jobs, crimes, robbing, slots, and casino bets.",
+        "emoji": "💰",
+        "color": 0xF1C40F,
+        "commands": [
+            ("`$balance [@user]` / `$bal` / `/balance`", "View wallet, bank balance, and net worth."),
+            ("`$daily` / `/daily`", "Claim daily reward streak bonus."),
+            ("`$work` / `$beg` / `$crime`", "Earn cash through work, begging, or risky heists."),
+            ("`$rob @user`", "Attempt to steal wallet coins from another member."),
+            ("`$deposit <amount|all>` / `$withdraw <amount|all>`", "Move coins between wallet and bank vault."),
+            ("`$paycoins @user <amount>` / `$give`", "Transfer coins to another member."),
+            ("`$slots <bet>` / `/slots`", "Spin the 3-reel slot machine (up to 10x!)."),
+            ("`$gamble <bet>` / `$bet`", "Double-or-nothing dice roll against the house."),
+            ("`$baltop` / `$rich`", "View top richest server members."),
+            ("`$infcash [@user]` / `$addcash` / `$setcash`", "Owner only: grant infinite cash or edit wallet balances."),
+        ],
+    },
+    "moderation": {
+        "title": "🛡️ Moderation Commands",
+        "description": "Essential moderation commands to secure and organize your server.",
+        "emoji": "🛡️",
+        "color": 0xED4245,
+        "commands": [
+            ("`$kick @user [reason]` / `/kick`", "Kick a user from the server."),
+            ("`$ban @user [reason]` / `/ban`", "Ban a user from the server."),
+            ("`$unban <user_id> [reason]`", "Unban a user by their ID."),
+            ("`$mute @user <duration> [reason]` / `/mute`", "Timeout a member (e.g. `10m`, `1h`, `7d`)."),
+            ("`$unmute @user`", "Remove timeout from a member."),
+            ("`$warn @user [reason]` / `/warn`", "Issue an official logged warning + DM."),
+            ("`$warnings @user` / `$clearwarnings @user`", "View or clear warnings for a member."),
+            ("`$purge <amount> [@user]` / `/purge`", "Bulk delete 1 to 100 messages."),
+            ("`$lock [channel] [reason]` / `$unlock [channel]`", "Lock or unlock channel chat permissions."),
+            ("`$slowmode <seconds> [channel]`", "Set channel slowmode interval."),
+            ("`$nick @user <nickname>`", "Change a member's nickname."),
+            ("`$role <add|remove> @user @role`", "Add or remove a role from a member."),
+            ("`$setmodlog #channel`", "Set the dedicated moderation audit log channel."),
+        ],
+    },
+    "automod": {
+        "title": "🚨 AutoMod Shield & Protection",
+        "description": "Real-time protection filters: anti-invite, anti-spam, anti-mentions, anti-caps.",
+        "emoji": "🚨",
+        "color": 0xE74C3C,
+        "commands": [
+            ("`$automod` / `/automod`", "View server AutoMod protection dashboard."),
+            ("`$automod invite <on|off>`", "Toggle automatic Discord invite link blocker."),
+            ("`$automod spam <on|off>`", "Toggle anti-spam flood protection."),
+            ("`$automod mentions <on|off>`", "Toggle mass-mention spam blocker."),
+            ("`$automod caps <on|off>`", "Toggle excessive ALL-CAPS filter."),
+        ],
+    },
+    "tickets": {
+        "title": "🎟️ Ultra-Modular Ticket System",
+        "description": "Interactive support tickets with categories, routing, claims, transcripts & invoices.",
+        "emoji": "🎟️",
+        "color": 0x5865F2,
+        "commands": [
+            ("`$ticketpanel [#channel]` / `/ticketpanel`", "Deploy modular ticket launcher with category dropdown."),
+            ("`$addcategory <name> | [emoji] | [desc]` / `$delcategory <name>`", "Add, update, or remove custom ticket categories."),
+            ("`$categories` / `$resetticketcategories`", "List or reset ticket categories."),
+            ("`$setcategorychannel` / `$setcategoryrole`", "Route category to a Discord category & staff role."),
+            ("`$setticketcategory` / `$setticketrole` / `$setticketlogs`", "Configure default ticket category, staff role & logs."),
+            ("`$createembed [#channel]` / `/createembed`", "Open interactive custom embed builder modal."),
+            ("`$invoice <amount> <method> [product]`", "Send payment invoice inside a ticket."),
+            ("`$ticket <close|transcript|add|remove>`", "Manage active ticket channel."),
+        ],
     },
     "trades": {
         "title": "🤝 Live MM Trades & Mercy",
@@ -281,399 +363,464 @@ MODULES = {
         "emoji": "🤝",
         "color": 0xFEE75C,
         "commands": [
-            ("`$mercy`", "Open the interactive MM Receipt Modal or provide parameters directly."),
-            ("`$mercy @buyer @seller <amount> <details>`", "Quickly post a verified Middleman receipt to the trade/vouch channel."),
-            ("`$trade <trade_id>`", "Check the status and metadata of a specific trade (e.g. `$trade TRD-8421`)."),
-            ("`$settradechannel #channel`", "Set the dedicated channel for live MM receipts.")
-        ]
+            ("`$mercy [@buyer @seller amt details]` / `/mercy`", "Open MM Receipt modal or log trade directly."),
+            ("`$trade <trade_id>` / `/trade`", "Check status and metadata of a trade."),
+            ("`$settradechannel #channel`", "Set dedicated channel for live MM receipts."),
+        ],
     },
-    "giveaways": {
-        "title": "🎁 Ultimate Giveaways Suite",
-        "description": "Host persistent giveaways with live countdowns, role requirements, and instant rerolls.",
-        "emoji": "🎁",
-        "color": 0x5865F2,
+    "vouches": {
+        "title": "🌟 Vouch System & Leaderboard",
+        "description": "Track member reputation, review history, leaderboards, and star ratings.",
+        "emoji": "🌟",
+        "color": 0xFEE75C,
         "commands": [
-            ("`$gstart <time> [winners] <prize>`", "Start a giveaway (e.g. `$gstart 10m 1w Nitro` or `$gstart 1h 2 Nitro --role @VIP`)."),
-            ("`$gend <message_id>`", "End an active giveaway early and pick winners immediately."),
-            ("`$greroll <message_id> [count]`", "Reroll new winner(s) from previous entrants."),
-            ("`$glist`", "List all active giveaways currently running in this server."),
-            ("`$gcancel <message_id>`", "Cancel a running giveaway without drawing winners.")
-        ]
-    },
-    "games": {
-        "title": "🎮 GW Event Mini-Games",
-        "description": "Exciting chat-based mini-games for giveaways with prize tracking and channel auto-locking.",
-        "emoji": "🎮",
-        "color": 0x57F287,
-        "commands": [
-            ("`$gtn <min> <max> [prize]`", "Start Guess The Number. DMs host secret number; reacts `➕`/`➖`."),
-            ("`$gtnhint` / `$gtnclue`", "Host command: drop an automated parity or range clue in chat."),
-            ("`$gtnstop`", "Stop an active GTN game."),
-            ("`$blacktea [prize]` / `$wordbomb`", "BlackTea: 3 lives, 10s bomb timer! Type words containing prompt or explode!"),
-            ("`$blackteastop`", "Stop an active BlackTea tournament."),
-            ("`$roulette [prize]`", "Russian Roulette: 6 chambers, 1 bullet. Take turns pulling trigger until 1 survives!"),
-            ("`$tictactoe @user [prize]` / `$ttt`", "Tic-Tac-Toe: 3x3 interactive button PvP duel!"),
-            ("`$rps [@user] [prize]`", "Rock Paper Scissors: secret button choices vs player or bot!"),
-            ("`$blackjack [prize]` / `$bj`", "Casino Blackjack 21: hit or stand against Dealer AI!"),
-            ("`$scramble [prize]` / `$wordgw`", "Word Scramble: first to unscramble and type word wins!"),
-            ("`$scramblestop`", "Stop an active Word Scramble game."),
-            ("`$drop [delay_sec] [prize]`", "Reaction Drop: first person to click the glowing drop button wins!"),
-            ("`$mathrace [difficulty] [prize]`", "Speed Math: first person to solve arithmetic problem wins!"),
-            ("`$rumble [lobby_time] [prize]`", "Battle Royale: warriors join lobby and fight round-by-round until 1 champion survives!"),
-            ("`$trivia [prize]`", "Trivia Race: first person to click correct answer button wins!"),
-            ("`$rollgw [time] [prize]`", "High Roll Duel: highest 1-100 dice roller takes the prize!"),
-            ("`$hack @user`", "Cyber Hack: animated simulated hacker infiltration on user!"),
-            ("`$whisper @user <msg>`", "Secret Whisper: encrypted message only target can reveal with button!"),
-            ("`$gunlock` / `$glock`", "Staff commands to quickly lock or restore channel permissions.")
-        ]
+            ("`$vouch @user [1-5] <comment>` / `/vouch`", "Submit a reputation vouch for a member."),
+            ("`$vouches [@user]` / `$rep` / `/vouches`", "View vouches and rating for a user."),
+            ("`$vouchleaderboard` / `$vouchlb` / `/vouchlb`", "View top vouched sellers leaderboard."),
+            ("`$vouchinfo <id>` / `$delvouch <id>`", "Inspect or remove a vouch record."),
+            ("`$vouchstats` / `$importvouches @user <n>`", "Server vouch analytics & legacy import."),
+            ("`$setvouchchannel #channel`", "Set channel where vouches are logged."),
+        ],
     },
     "welcomer": {
         "title": "👋 Welcomer & Goodbye",
-        "description": "Customizable greeting embeds, autoroles, and goodbye logs.",
+        "description": "Customizable greeting cards, autoroles, and goodbye logs.",
         "emoji": "👋",
         "color": 0x9B59B6,
         "commands": [
-            ("`$setwelcome #channel`", "Set the channel for welcome embeds with custom PIL cards."),
-            ("`$setleave #channel`", "Set the channel for member leave logs."),
-            ("`$setautorole @role`", "Set the role automatically assigned to joining members."),
-            ("`$setwelcomemsg <text>`", "Set custom welcome message (Supports `{user.mention}`, `{server}`, `{membercount}`)."),
-            ("`$welcometest`", "Send a test welcome card to preview your settings.")
-        ]
-    },
-    "fun": {
-        "title": "🎉 Fun & Utilities",
-        "description": "Community commands, $say auto-delete, and restricted ghost ping spam.",
-        "emoji": "🎉",
-        "color": 0xE91E63,
-        "commands": [
-            ("`$say <message>`", "Make the bot say something and automatically delete your message."),
-            ("`$hi`", "Say hi to Kyoka Shop with an interactive response and quick buttons."),
-            ("`$sayembed <title> | <desc>`", "Make the bot speak in a styled embed and delete trigger message."),
-            ("`$spam <count> @user [msg]`", "Restricted command: deletes trigger, ghost mentions user up to 100x and cleans up!"),
-            ("`$cancelspam [all]` / `$stopspam`", "Cancel and stop active ghost spam immediately."),
-            ("`$setspamusers @user`", "Authorize a user to execute the restricted `$spam` command."),
-            ("`$removespamuser @user`", "Revoke `$spam` command permission for a user."),
-            ("`$ping` / `$latency`", "Display real-time latencies (WebSocket, REST API, Database, 24/7 Web Server)."),
-            ("`$8ball <question>`", "Ask the magic fortune 8-ball."),
-            ("`$coinflip`", "Flip a coin (Heads or Tails)."),
-            ("`$roll [max]`", "Roll a random number dice."),
-            ("`$roast [@user]`", "Playfully roast a member."),
-            ("`$avatar [@user]` / `$av` / `$pfp`", "Display full-resolution avatar of a user."),
-            ("`$userinfo [@user]` / `$whois` / `$ui`", "Display detailed Discord profile dossier for a member."),
-            ("`$serverinfo` / `$si`", "Display server telemetry, member count, boost level, and info."),
-            ("`$poll <question>`", "Create a thumbs up/down reaction poll.")
-        ]
-    },
-    "economy": {
-        "title": "💰 Virtual Economy & Casino",
-        "description": "Full server economy system with banking, jobs, crimes, and casino gambling games.",
-        "emoji": "💰",
-        "color": 0xF1C40F,
-        "commands": [
-            ("`$balance [@user]` / `$bal`", "View your wallet, bank balance, and net worth."),
-            ("`$daily`", "Claim your daily reward streak bonus (1,000 - 10,000 coins)."),
-            ("`$work`", "Work a shift at an honest job to earn steady cash."),
-            ("`$beg`", "Humbly beg the streets for spare change."),
-            ("`$crime`", "Attempt a high-risk street heist for big rewards or hefty fines."),
-            ("`$rob @user`", "Attempt to sneakily pickpocket coins from a member's wallet."),
-            ("`$deposit <amount|all>` / `$dep`", "Safely store coins into your protected bank vault."),
-            ("`$withdraw <amount|all>` / `$with`", "Withdraw coins from your bank vault into your wallet."),
-            ("`$paycoins @user <amount>` / `$give`", "Transfer virtual coins from your wallet directly to another member."),
-            ("`$slots <bet>`", "Spin the 3-reel casino slot machine for up to 10x jackpot payout! (Supports `inf` for owners)"),
-            ("`$gamble <bet>` / `$bet`", "Roll 1-100 against the house in high-stakes double-or-nothing! (Supports `inf` for owners)"),
-            ("`$baltop` / `$rich`", "View the top 10 richest server millionaires leaderboard."),
-            ("`$infcash [@user]`", "Owner only: Grant unlimited infinite cash (`♾️`) for minigames & economy."),
-            ("`$addcash @user <amount|inf>`", "Owner only: Add cash coins or infinite cash to a user's wallet."),
-            ("`$setcash @user <amount|inf>`", "Owner only: Set a user's exact cash wallet balance.")
-        ]
-    },
-    "utility": {
-        "title": "🛠️ All-In-One Utility Suite",
-        "description": "Essential server utilities: AFK system, sticky messages, snipe, math, QR codes, and profile cards.",
-        "emoji": "🛠️",
-        "color": 0x3498DB,
-        "commands": [
-            ("`$afk [reason]`", "Set an AFK status. Automatically announces AFK when mentioned and welcomes you back upon chatting!"),
-            ("`$sticky <message>`", "Pin a persistent sticky message at the bottom of the channel that auto-reposts."),
-            ("`$unsticky`", "Remove the sticky message from the current channel."),
-            ("`$snipe`", "Recover and view the most recently deleted message in this channel."),
-            ("`$editsnipe`", "Inspect the original before & after content of the most recently edited message."),
-            ("`$calc <expression>`", "Safe arithmetic math calculator (e.g. `$calc (50 * 4) + 12`)."),
-            ("`$qrcode <text/url>`", "Instantly generate a high-res scannable QR Code image."),
-            ("`$roleinfo @role`", "Display detailed dossier, color, permissions, and member count for a role."),
-            ("`$channelinfo [#channel]`", "Display channel creation date, category, topic, and telemetry."),
-            ("`$servericon`", "Display full-resolution server icon."),
-            ("`$serverbanner`", "Display full-resolution server banner."),
-            ("`$userbanner [@user]`", "Display custom profile banner of a member.")
-        ]
-    },
-    "automod": {
-        "title": "🛡️ AutoMod Shield & Protection",
-        "description": "Real-time automated server protection filters: anti-invite, anti-spam, anti-mass-mentions, and anti-caps.",
-        "emoji": "🚨",
-        "color": 0xE74C3C,
-        "commands": [
-            ("`$automod`", "View the current server AutoMod protection status dashboard."),
-            ("`$automod anti_invites <on|off>`", "Toggle automatic deletion of unauthorized Discord invite links."),
-            ("`$automod anti_mentions <on|off>`", "Toggle automatic deletion of messages with excessive mass mentions (>5)."),
-            ("`$automod anti_spam <on|off>`", "Toggle automatic flood protection (>5 fast messages in 5 seconds)."),
-            ("`$automod anti_caps <on|off>`", "Toggle automatic suppression of messages with >70% excessive caps.")
-        ]
-    },
-    "owner": {
-        "title": "👑 Management, Staff & No-Prefix",
-        "description": "Bot control, staff team, live diagnostics, reload, and persistent no-prefix whitelist.",
-        "emoji": "👑",
-        "color": 0x57F287,
-        "commands": [
-            ("`$setsupport <url>`", "Dynamically change the official bot support server link."),
-            ("`$support`", "Display official support server invite embed and button."),
-            ("`$setavatar <url/upload>`", "Owner command: update bot avatar from URL or direct attachment."),
-            ("`$setbanner <url/upload>`", "Owner command: update bot banner profile from URL or attachment."),
-            ("`$setname <name>`", "Owner command: change bot username and update config."),
-            ("`$botstaff add <@user|id> [role]`", "Appoint authorized bot staff (saved permanently to DB & config)."),
-            ("`$botstaff remove <@user|id>`", "Remove an authorized bot staff member."),
-            ("`$botstaff list`", "List all authorized bot staff and roles."),
-            ("`$owner add <@user|id>`", "Add permanent root bot owner (saved permanently to DB & config)."),
-            ("`$owner remove <@user|id>`", "Remove root bot owner."),
-            ("`$owner list`", "List all root bot owners."),
-            ("`$np add <@user|id>`", "Authorize a user to use all bot commands without prefix (saved permanently)."),
-            ("`$np remove <@user|id>`", "Revoke no-prefix permissions for a user."),
-            ("`$np list`", "List all authorized no-prefix members."),
-            ("`$botstats`", "View system hardware diagnostics, CPU, RAM, and database latency."),
-            ("`$checkperms` / `$perms`", "Perform full server permission audit to ensure zero missing permissions."),
-            ("`$sync`", "Globally synchronize application slash commands to Discord."),
-            ("`$reload <cog|all>`", "Hot-reload bot cogs without taking the bot offline."),
-            ("`$infcash [@user]`", "Grant unlimited infinite cash for minigames & economy (Bot Owner Only)."),
-            ("`$addcash @user <amount|inf>`", "Add cash coins or infinite cash to wallet (Bot Owner Only).")
-        ]
-    },
-    "premium": {
-        "title": "💎 Elite Premium System",
-        "description": "Unlock double economy rewards, higher limits, priority perks, and server branding.",
-        "emoji": "💎",
-        "color": 0xF1C40F,
-        "commands": [
-            ("`$premium` / `$perks` / `$vip`", "View current server and personal premium status and active perks."),
-            ("`$premium add <guild_id|user_id> [duration]`", "Owner/Staff: Grant premium (e.g. `$premium add 123 30d` or `$premium add 123 lifetime`)."),
-            ("`$premium remove <guild_id|user_id>`", "Owner/Staff: Revoke premium status."),
-            ("`$premium list`", "Owner/Staff: List all active premium subscriptions.")
-        ]
+            ("`$setwelcome #channel`", "Set channel for welcome cards."),
+            ("`$setleave #channel`", "Set channel for member leave logs."),
+            ("`$setautorole @role`", "Set automatic role on join."),
+            ("`$setwelcomemsg <text>`", "Customize welcome message (`{user.mention}`, `{server}`, `{membercount}`)."),
+            ("`$welcometest`", "Simulate and preview your welcome card."),
+        ],
     },
     "levels": {
         "title": "📊 Levels & Community XP",
-        "description": "Active chatting experience engine, visual progress bars, and server leaderboards.",
+        "description": "Chat XP leveling engine, role rewards, and rank leaderboards.",
         "emoji": "📊",
         "color": 0x5865F2,
         "commands": [
-            ("`$rank [@user]` / `$lvl`", "Display your or another member's rank card, level, and visual progress bar."),
-            ("`$leaderboard` / `$levels` / `$top`", "View the top 10 most active chatters in the server."),
-            ("`$setxp @user <xp> [level]`", "Admin command to adjust member XP and level."),
-            ("`$resetlevels`", "Admin command to reset server leveling progress.")
-        ]
+            ("`$rank [@user]` / `$lvl` / `/rank`", "View level, XP bar, and server rank."),
+            ("`$leaderboard` / `$top` / `/levels`", "View top XP chatters leaderboard."),
+            ("`$levels enable|disable`", "Toggle XP leveling system on or off."),
+            ("`$levels channel #channel`", "Set dedicated level-up announcement channel."),
+            ("`$levels reward set <lvl> @role` / `remove <lvl>`", "Assign or remove automatic role rewards per level."),
+            ("`$setxp @user <xp> [level]` / `$resetlevels`", "Admin: set member XP or reset server levels."),
+        ],
     },
     "autoresponder": {
-        "title": "🤖 Auto-Responder & Triggers",
-        "description": "Automated smart replies for community & Lal servers (rules, pricing, FAQs).",
-        "emoji": "🤖",
+        "title": "📣 Auto-Responder & Triggers",
+        "description": "Automated smart replies for FAQs, pricing, and custom triggers.",
+        "emoji": "📣",
         "color": 0x2ECC71,
         "commands": [
-            ("`$ar`", "View auto-responder dashboard and supported template variables."),
-            ("`$ar add <trigger> | <response>`", "Create a new auto-response trigger (e.g. `$ar add pricing | Check #shop!`)."),
-            ("`$ar remove <trigger>`", "Delete an existing auto-responder trigger."),
-            ("`$ar list`", "List all active custom triggers and previews in this server.")
-        ]
+            ("`$autoresponder` / `$ar`", "Open auto-responder dashboard & variables."),
+            ("`$ar add <trigger> | <response>`", "Create an automated reply trigger."),
+            ("`$ar remove <trigger>`", "Delete an auto-responder trigger."),
+            ("`$ar list`", "List all active triggers in this server."),
+        ],
+    },
+    "fun": {
+        "title": "🎉 Fun & Community",
+        "description": "Community commands, polls, $say auto-delete, and interactive fun.",
+        "emoji": "🎉",
+        "color": 0xE91E63,
+        "commands": [
+            ("`$say <msg>` / `$sayembed <title> | <desc>`", "Make the bot speak cleanly (auto-deletes trigger)."),
+            ("`$hi` / `$ping` / `/ping`", "Interactive greeting & real-time WS/API/DB latency telemetry."),
+            ("`$8ball <question>` / `$coinflip` / `$roll [max]` / `$roast [@user]`", "Classic quick community toys."),
+            ("`$avatar [@user]` / `$userinfo [@user]` / `$serverinfo`", "Profile avatars, user dossiers, and server telemetry."),
+            ("`$poll <question>` / `/poll`", "Create a thumbs up/down reaction poll."),
+            ("`$spam` / `$cancelspam` / `$setspamusers` / `$removespamuser`", "Authorized-only mention spam & management."),
+        ],
+    },
+    "utility": {
+        "title": "🛠️ All-In-One Utility Suite",
+        "description": "AFK notices, sticky messages, snipe, calculator, QR codes & assets.",
+        "emoji": "🛠️",
+        "color": 0x3498DB,
+        "commands": [
+            ("`$help [query|setup]` / `$h` / `/help`", "Open the interactive Help Desk, Quick Setup Guide, or search any command."),
+            ("`$afk [reason]` / `/afk`", "Set AFK status with auto-replies when pinged."),
+            ("`$sticky <msg>` / `$unsticky`", "Pin/unpin a persistent sticky bottom message."),
+            ("`$snipe` / `$editsnipe` / `/snipe`", "View the last deleted or edited message in channel."),
+            ("`$calc <expr>` / `$qrcode <text>`", "Safe math calculator & QR code generator."),
+            ("`$roleinfo @role` / `$channelinfo [#ch]`", "Inspect role permissions and channel telemetry."),
+            ("`$servericon` / `$serverbanner` / `$userbanner [@user]`", "View full-resolution icons & banners."),
+        ],
+    },
+    "branding": {
+        "title": "🎨 Per-Server Bot Branding",
+        "description": "Customize the bot's display profile, avatar, banner, bio, and embed accent per server.",
+        "emoji": "🎨",
+        "color": 0x9B59B6,
+        "commands": [
+            ("`$botedit` / `$botbrand`", "View current per-server bot branding customization."),
+            ("`$botedit name <nick>`", "Set bot nickname / display name in this server."),
+            ("`$botedit avatar <url>` / `$botedit banner <url>`", "Set custom per-server avatar or banner."),
+            ("`$botedit bio <text>` / `$botedit color <#hex>`", "Set custom branding bio and embed theme color."),
+            ("`$botedit view` / `$botedit reset`", "Preview current branding or reset to global defaults."),
+        ],
+    },
+    "premium": {
+        "title": "💎 Elite Premium System",
+        "description": "Unlock bonus economy rewards, higher limits, and premium perks.",
+        "emoji": "💎",
+        "color": 0xF1C40F,
+        "commands": [
+            ("`$premium` / `$perks` / `$vip` / `/premium`", "View server and user premium status & perks."),
+            ("`$premium add <id> [duration] [tier]`", "Bot Owner/Staff: grant premium."),
+            ("`$premium remove <id>` / `$premium list`", "Bot Owner/Staff: revoke or list active premium."),
+        ],
+    },
+    "owner": {
+        "title": "👑 Management, Staff & No-Prefix",
+        "description": "Bot control, announcements, DMs, diagnostics, reload & no-prefix access.",
+        "emoji": "👑",
+        "color": 0x57F287,
+        "commands": [
+            ("`$announce #channel [Title | ] Message`", "Owner: broadcast an official embed announcement."),
+            ("`$dm @user <text>`", "Owner: send a direct message as the bot."),
+            ("`$botname <name>` / `/botname`", "Owner: update global bot display name."),
+            ("`$setavatar <url>` / `$setbanner <url>`", "Owner: update global bot avatar or banner."),
+            ("`$setsupport <url>` / `$support` / `/support`", "Configure or view official support server invite."),
+            ("`$botstaff add|remove|list`", "Owner: manage authorized bot staff team."),
+            ("`$owner list|add|remove`", "Manage root bot owners."),
+            ("`$np add|remove|list|enable|disable|status`", "Manage persistent no-prefix users & toggle."),
+            ("`$botstats` / `$checkperms` / `$sync` / `$reload <cog|all>`", "System diagnostics, permissions audit, slash sync & cog hot-reload."),
+        ],
     },
     "slash": {
         "title": "⚡ Application Slash Commands (/)",
-        "description": "Native Discord slash command equivalents available across the entire server.",
+        "description": "Complete list of native Discord slash `/` commands registered in this bot.",
         "emoji": "⚡",
         "color": 0x5865F2,
         "commands": [
-            ("`/help`", "Open the clean interactive help desk modal & menu."),
-            ("`/support`", "View official bot support server link and community resources."),
-            ("`/balance`", "View your wallet, bank, and net worth balance."),
-            ("`/daily`", "Claim your daily coin streak reward."),
-            ("`/slots <bet>`", "Spin casino slot reels."),
-            ("`/afk [reason]`", "Set your AFK status with return notices."),
-            ("`/snipe`", "View the last deleted message in this channel."),
-            ("`/qrcode <text>`", "Generate a QR Code."),
-            ("`/calc <expr>`", "Evaluate a safe arithmetic expression."),
-            ("`/shop [category]`", "Browse the verified marketplace catalog with direct ticket ordering."),
-            ("`/payment`", "View accepted payment methods and wallet addresses."),
-            ("`/tos`", "View shop Terms of Service and warranty guidelines."),
-            ("`/ticket <close|transcript>`", "Close current ticket channel or export HTML transcript."),
-            ("`/vouch @user <stars> <comment>`", "Submit a verified customer review for a trader."),
-            ("`/vouchlb`", "View top vouched server merchants leaderboard."),
-            ("`/ping`", "Check real-time network and gateway latency."),
-            ("`/avatar [@user]`", "View a member's avatar in full resolution."),
-            ("`/userinfo [@user]`", "Inspect a member's profile dossier, badges, and roles."),
-            ("`/serverinfo`", "Inspect server telemetry and stats."),
-            ("`/say <message>`", "Make the bot repeat a message."),
-            ("`/warn @user <reason>`", "Issue an official disciplinary warning to a member."),
-            ("`/mute @user <duration> <reason>`", "Timeout a member (e.g. `10m`, `1h`, `7d`)."),
-            ("`/kick @user <reason>`", "Kick a member from the server."),
-            ("`/ban @user <reason>`", "Ban a member permanently."),
-            ("`/purge <amount>`", "Bulk delete messages (1 to 100)."),
-            ("`/stock`", "Check live product inventory levels."),
-            ("`/gtn <min> <max> [prize]`", "Start Guess The Number game."),
-            ("`/poll <question>`", "Create a community reaction poll.")
-        ]
-    }
+            ("`/help` • `/support` • `/ping` • `/botlogs [#channel]`", "Help menu, support link, diagnostics, and unified bot logs setup."),
+            ("`/shop [category]` • `/product` • `/buy` • `/cart`", "Browse storefront, manage products, buy & cart actions."),
+            ("`/order` • `/orders` • `/track` • `/receipt` • `/coupon` • `/redeem` • `/staff`", "Orders, live tracking, promo codes, and staff fulfillment."),
+            ("`/payment` • `/tos` • `/pay` • `/wallet` • `/ltc` • `/stock`", "Gateways, ToS, LTC on-chain pay/wallet, and stock check."),
+            ("`/feedback` • `/legit` • `/customer` • `/vouch` • `/vouchlb` • `/mercy` • `/trade`", "Reviews, legit counter, customer CRM, vouches & MM trades."),
+            ("`/ticket <close|transcript>` • `/ticketpanel` • `/createembed`", "Support tickets & custom embed creator modal."),
+            ("`/gtn` • `/scramble` • `/drop` • `/balance` • `/daily` • `/slots`", "Minigames and economy casino commands."),
+            ("`/afk` • `/snipe` • `/qrcode` • `/calc` • `/avatar` • `/userinfo` • `/serverinfo` • `/poll`", "Server utility & profile tools."),
+            ("`/rank` • `/levels` • `/automod` • `/premium` • `/say`", "Leveling, AutoMod shield, Premium & messaging."),
+            ("`/warn` • `/mute` • `/kick` • `/ban` • `/purge`", "Moderation enforcement commands."),
+            ("`/infcash` • `/addcash` • `/botname` • `/setsupport`", "Bot Owner management commands."),
+        ],
+    },
 }
 
-class HelpSelect(discord.ui.Select):
+MODULE_ORDER: List[str] = [
+    "shop", "products", "purchases", "orders", "payments", "ltc",
+    "purchase_tickets", "feedback", "legit", "deal_logs", "customer",
+    "staff_tools", "admin_tools", "bot_logs", "ai",
+    "games_extra", "games", "giveaways", "economy", "moderation",
+    "automod", "tickets", "trades", "vouches", "welcomer",
+    "levels", "autoresponder", "fun", "utility", "branding",
+    "premium", "owner", "slash",
+]
+
+SHOP_GROUP_KEYS = [
+    "shop", "products", "purchases", "orders", "payments", "ltc",
+    "purchase_tickets", "feedback", "legit", "deal_logs", "customer",
+    "staff_tools", "admin_tools", "bot_logs", "ai",
+]
+
+COMMUNITY_GROUP_KEYS = [
+    "games_extra", "games", "giveaways", "economy", "moderation",
+    "automod", "tickets", "trades", "vouches", "welcomer",
+    "levels", "autoresponder", "fun", "utility", "branding",
+    "premium", "owner", "slash",
+]
+
+
+def _format_cmd_with_prefix(cmd: str, prefix: str) -> str:
+    if prefix == "$":
+        return cmd
+    return cmd.replace("`$", f"`{prefix}").replace("/ `$", f"/ `{prefix}")
+
+
+def build_home_embed(bot: commands.Bot, author_name: str, prefix: str) -> discord.Embed:
+    latency = round(bot.latency * 1000)
+    total_cmds = len(bot.commands) + len(bot.tree.get_commands())
+    bot_name = bot.user.name if bot.user else "Kyoka Shop"
+    embed = standard_embed(
+        title=f"Hey, I'm {bot_name} — Command Center",
+        description=(
+            "> **All-in-One Storefront, Automated Logging, Games & Community Suite.**\n\n"
+            f"• **Gateway Latency:** `{latency}ms`\n"
+            f"• **Prefix:** `{prefix}` | **Slash:** `/`\n"
+            f"• **Total Active Commands:** `{total_cmds}` across **{len(MODULES)}** modules\n\n"
+            "**How to Navigate Easily:**\n"
+            "• 🛒 **Dropdown 1:** Shop, Orders, LTC, Staff & **Bot Logs**\n"
+            "• 🎮 **Dropdown 2:** Arcade/GW Games, Economy, Moderation & System\n"
+            "• 🔍 **Search Command:** Find any command by keyword\n"
+            "• ⚡ **Easy Setup Guide:** 60-second setup for Shop & Bot Logs"
+        ),
+        color=0x2B2D31,
+        thumbnail=bot.user.display_avatar.url if bot.user else None,
+    )
+    embed.set_footer(text=f"Requested by {author_name} • Try {prefix}help <command>")
+    return embed
+
+
+def build_module_embed(module_key: str, author_name: str, prefix: str, page_info: str = "") -> discord.Embed:
+    mod = MODULES[module_key]
+    desc = f"> {mod['description']}\n\n"
+    for cmd, cmd_desc in mod["commands"]:
+        formatted = _format_cmd_with_prefix(cmd, prefix)
+        desc += f"• **{formatted}**\n  └ *{cmd_desc}*\n"
+
+    if len(desc) > 3950:
+        desc = desc[:3920] + "\n*...use search for full syntax.*"
+
+    embed = standard_embed(title=mod["title"], description=desc, color=mod["color"])
+    footer = f"Requested by {author_name} • Prefix: {prefix} | Category: {module_key}"
+    if page_info:
+        footer = f"{page_info} • {footer}"
+    embed.set_footer(text=footer)
+    return embed
+
+
+def build_quickstart_embed(author_name: str, prefix: str) -> discord.Embed:
+    p = prefix
+    embed = standard_embed(
+        title="⚡ Kyoka Quick Start & Easy Setup Guide",
+        description=(
+            "> Get your entire shop, logging, tickets & games running in under 60 seconds!\n\n"
+            "**1️⃣ Admin Setup (2 Commands!):**\n"
+            f"• `{p}setbotlogs #bot-logs` — Auto-log ALL commands, orders, mod actions, messages & games!\n"
+            f"• `{p}shopsetup` — Interactive 1-click wizard for Shop Name, LTC Wallet, Deal Logs & Staff Role!\n\n"
+            "**2️⃣ Stock Your Storefront:**\n"
+            f"• `{p}shopadd Nitro 1 Month | $5.00 | Subscriptions | Instant delivery`\n"
+            f"• `{p}setpayment LTC | ltc1q... | Fast crypto checkout`\n"
+            f"• `{p}shoppanel` & `{p}ticketpanel` — Deploy 1-click Buy & Support buttons!\n\n"
+            "**3️⃣ Popular Player & Shopper Commands:**\n"
+            f"• `{p}shop` • `{p}cart checkout` • `{p}wishlist` • `{p}bundles`\n"
+            f"• `{p}connect4 @user` • `{p}mines 200 3` • `{p}wordle` • `{p}duel @user`\n"
+            f"• `{p}daily` • `{p}slots 100` • `{p}rank`"
+        ),
+        color=0x57F287,
+    )
+    embed.set_footer(text=f"Requested by {author_name} • Click any dropdown above for full module commands")
+    return embed
+
+
+def search_commands_everywhere(bot: commands.Bot, query: str, prefix: str) -> List[Tuple[str, str, str]]:
+    clean = query.lower().strip().lstrip("$/")
+    results: List[Tuple[str, str, str]] = []
+    seen = set()
+
+    for key, mod in MODULES.items():
+        for cmd, cmd_desc in mod["commands"]:
+            if clean in cmd.lower() or clean in cmd_desc.lower() or clean == key:
+                tag = mod["title"].split()[0]
+                sig = _format_cmd_with_prefix(cmd, prefix)
+                results.append((sig, cmd_desc, tag))
+                seen.add(cmd.lower())
+
+    # Dynamic reflection across live registered commands so nothing can ever be hidden!
+    for cmd in bot.commands:
+        if cmd.hidden:
+            continue
+        names = [cmd.name] + list(cmd.aliases)
+        if any(clean in n.lower() for n in names) or clean in (cmd.help or "").lower():
+            sig = f"`{prefix}{cmd.qualified_name} {cmd.signature}`".strip().replace(" `", "`")
+            if f"`{prefix}{cmd.qualified_name}".lower() not in "\n".join(seen):
+                results.append((f"`{prefix}{cmd.qualified_name}`", cmd.help or "Bot command.", "⚡"))
+
+    for sc in bot.tree.get_commands():
+        if clean in sc.name.lower() or clean in (sc.description or "").lower():
+            sig = f"`/{sc.name}`"
+            if sig not in "\n".join(seen):
+                results.append((sig, sc.description or "Slash command.", "⚡"))
+
+    return results
+
+
+class HelpCategorySelect(discord.ui.Select):
+    def __init__(self, bot: commands.Bot, author_name: str, prefix: str, keys: List[str], placeholder: str, row: int, include_home: bool = False):
+        self.bot = bot
+        self.author_name = author_name
+        self.prefix = prefix
+        options = []
+        if include_home:
+            options.append(discord.SelectOption(label="Home Overview", description="Return to main help dashboard", emoji="🏠", value="home"))
+        for key in keys[: (24 if include_home else 25)]:
+            mod = MODULES[key]
+            clean_title = mod["title"]
+            # Strip leading emoji for clean SelectOption label
+            parts = clean_title.split(" ", 1)
+            label = parts[1][:80] if len(parts) > 1 else clean_title[:80]
+            options.append(
+                discord.SelectOption(
+                    label=label,
+                    description=mod["description"][:95],
+                    emoji=mod.get("emoji", "📘"),
+                    value=key,
+                )
+            )
+        super().__init__(placeholder=placeholder, min_values=1, max_values=1, options=options, row=row)
+
+    async def callback(self, interaction: discord.Interaction):
+        choice = self.values[0]
+        if choice == "home":
+            return await interaction.response.edit_message(
+                embed=build_home_embed(self.bot, self.author_name, self.prefix),
+                view=self.view,
+            )
+        if isinstance(self.view, HelpView) and choice in MODULE_ORDER:
+            self.view.page_idx = MODULE_ORDER.index(choice)
+        embed = build_module_embed(choice, self.author_name, self.prefix)
+        await interaction.response.edit_message(embed=embed, view=self.view)
+
+
+# Backward-compatible alias for any module referencing HelpSelect
+HelpSelect = HelpCategorySelect
+
+
+class HelpSearchModal(discord.ui.Modal, title="🔍 Search Any Bot Command"):
+    query_input = discord.ui.TextInput(
+        label="Command Name or Keyword",
+        placeholder="e.g. botlogs, connect4, wishlist, shopedit, kick",
+        required=True,
+        max_length=50,
+    )
+
     def __init__(self, bot: commands.Bot, author_name: str, prefix: str):
+        super().__init__()
         self.bot = bot
         self.author_name = author_name
         self.prefix = prefix
 
-        options = [
-            discord.SelectOption(label="Home", description="Return to main dashboard overview", emoji="🏠", value="home"),
-            discord.SelectOption(label="Shop & Storefront", description="Store catalog, purchase panel, settings", emoji="🛒", value="shop"),
-            discord.SelectOption(label="Product Management", description="Add, remove, list, and check product stock", emoji="📦", value="products"),
-            discord.SelectOption(label="Purchases & Cart", description="Instant purchases and shopping cart", emoji="🛍️", value="purchases"),
-            discord.SelectOption(label="Orders & Tracking", description="Lookup, live tracking, and receipts", emoji="📋", value="orders"),
-            discord.SelectOption(label="Payment Gateways", description="Litecoin, PayPal, CashApp, and methods", emoji="💳", value="payments"),
-            discord.SelectOption(label="Litecoin (LTC) Wallet", description="Taka-style wallet tracking and balance", emoji="🪙", value="ltc"),
-            discord.SelectOption(label="Purchase Tickets", description="Private purchase tickets and controls", emoji="🎫", value="purchase_tickets"),
-            discord.SelectOption(label="Customer Feedback", description="5-star ratings, reviews, and testimonials", emoji="⭐", value="feedback"),
-            discord.SelectOption(label="Legit Counter", description="Legit vouch button and CheckT ledger", emoji="✨", value="legit"),
-            discord.SelectOption(label="Deal Completed Logs", description="Green deal completion receipt logs", emoji="🤝", value="deal_logs"),
-            discord.SelectOption(label="Customer CRM", description="Profiles, lifetime spend, leaderboard", emoji="👤", value="customer"),
-            discord.SelectOption(label="Staff Order Tools", description="Claim, complete, deliver, revenue stats", emoji="🛡️", value="staff_tools"),
-            discord.SelectOption(label="Shop Admin Controls", description="Branding, LTC config, coupons, TOS", emoji="⚙️", value="admin_tools"),
-            discord.SelectOption(label="AI Store & Restock", description="24/7 AI Manager, stock scanner, answers", emoji="🤖", value="ai"),
-            discord.SelectOption(label="Modular Tickets", description="Support categories, claims, transcripts", emoji="🎟️", value="tickets"),
-            discord.SelectOption(label="Giveaways Suite", description="Persistent giveaways and rerolls", emoji="🎁", value="giveaways"),
-            discord.SelectOption(label="Event Mini-Games", description="GTN, Scramble, Drop, Roulette, Blackjack", emoji="🎮", value="games"),
-            discord.SelectOption(label="Economy & Casino", description="Balance, daily, jobs, rob, slots, baltop", emoji="💰", value="economy"),
-            discord.SelectOption(label="Moderation Suite", description="Kick, ban, mute, warn, purge, lock", emoji="🚨", value="moderation"),
-            discord.SelectOption(label="Utility Suite", description="AFK, sticky, snipe, qrcode, calc, banners", emoji="🛠️", value="utility"),
-            discord.SelectOption(label="Welcomer", description="Welcome embeds, autoroles, leave logs", emoji="👋", value="welcomer"),
-            discord.SelectOption(label="Slash Commands", description="Top Discord application slash commands", emoji="⚡", value="slash")
-        ]
-        super().__init__(
-            placeholder="🏠 Home • Select Category",
-            min_values=1,
-            max_values=1,
-            options=options
-        )
-
-    async def callback(self, interaction: discord.Interaction):
-        choice = self.values[0]
-
-        if choice == "home":
-            latency = round(self.bot.latency * 1000)
-            total_cmds = len(self.bot.commands) + len(self.bot.tree.get_commands())
-            bot_name = self.bot.user.name if self.bot.user else "Kyoka Shop"
-
-            embed = standard_embed(
-                title=f"Hey, I'm {bot_name}",
-                description=(
-                    "> Built for our community — keeping your server safe, active, and effortlessly connected.\n\n"
-                    f"• **Latency:** `{latency}ms`\n"
-                    f"• **Prefix:** `{self.prefix}` | **Slash:** `/`\n"
-                    f"• **Available Commands:** `{total_cmds}`\n\n"
-                    "Select any category from the dropdown menu below to view full command references!"
-                ),
-                color=0x2B2D31
+    async def on_submit(self, interaction: discord.Interaction):
+        q = self.query_input.value.strip()
+        matches = search_commands_everywhere(self.bot, q, self.prefix)
+        if not matches:
+            return await interaction.response.send_message(
+                embed=error_embed("No Matches", f"No commands found matching `{q}`."),
+                ephemeral=True,
             )
-            embed.set_footer(text=f"Requested by {self.author_name}")
-            return await interaction.response.edit_message(embed=embed, view=self.view)
+        desc = f"> Found **{len(matches)}** match(es) for `{q}`:\n\n"
+        for sig, cmd_desc, tag in matches[:12]:
+            desc += f"• {sig} [{tag}]\n  └ *{cmd_desc}*\n"
+        embed = standard_embed(title=f"🔍 Search Results • \"{q}\"", description=desc, color=0x5865F2)
+        embed.set_footer(text=f"Requested by {self.author_name}")
+        await interaction.response.send_message(embed=embed, ephemeral=True)
 
-        module = MODULES.get(choice)
-        if not module:
-            return await interaction.response.send_message("Category not found.", ephemeral=True)
-
-        desc = f"> {module['description']}\n\n"
-        for cmd, cmd_desc in module["commands"]:
-            desc += f"• **{cmd}**\n  └ *{cmd_desc}*\n"
-
-        embed = standard_embed(
-            title=module["title"],
-            description=desc,
-            color=module["color"]
-        )
-        embed.set_footer(text=f"Requested by {self.author_name} • Use {self.prefix} before commands")
-        await interaction.response.edit_message(embed=embed, view=self.view)
 
 class HelpView(discord.ui.View):
     def __init__(self, bot: commands.Bot, author_name: str, prefix: str):
         super().__init__(timeout=300)
-        self.add_item(HelpSelect(bot, author_name, prefix))
+        self.bot = bot
+        self.author_name = author_name
+        self.prefix = prefix
+        self.page_idx = -1
 
-        # Add dynamic link buttons
+        self.add_item(
+            HelpCategorySelect(
+                bot, author_name, prefix, SHOP_GROUP_KEYS,
+                placeholder="🛒 Shop, Orders, LTC, Staff & Bot Logs...",
+                row=0, include_home=True,
+            )
+        )
+        self.add_item(
+            HelpCategorySelect(
+                bot, author_name, prefix, COMMUNITY_GROUP_KEYS,
+                placeholder="🎮 Games, Moderation, Utility & System...",
+                row=1, include_home=False,
+            )
+        )
+
         invite_url = "https://discord.com/oauth2/authorize?client_id=1505515188991033409&permissions=8&scope=bot%20applications.commands"
         if bot.user:
             invite_url = f"https://discord.com/oauth2/authorize?client_id={bot.user.id}&permissions=8&scope=bot%20applications.commands"
 
         from utils.config_manager import get_support_server
-        self.add_item(discord.ui.Button(label="Invite Kyoka Shop", style=discord.ButtonStyle.link, url=invite_url, emoji="🚀"))
-        self.add_item(discord.ui.Button(label="Support Server", style=discord.ButtonStyle.link, url=get_support_server(), emoji="💬"))
+        self.add_item(discord.ui.Button(label="Invite Kyoka Shop", style=discord.ButtonStyle.link, url=invite_url, emoji="🚀", row=3))
+        self.add_item(discord.ui.Button(label="Support Server", style=discord.ButtonStyle.link, url=get_support_server(), emoji="💬", row=3))
+
+    @discord.ui.button(label="Search", style=discord.ButtonStyle.primary, emoji="🔍", row=2)
+    async def search_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(HelpSearchModal(self.bot, self.author_name, self.prefix))
+
+    @discord.ui.button(label="Easy Setup", style=discord.ButtonStyle.success, emoji="⚡", row=2)
+    async def quickstart_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        embed = build_quickstart_embed(self.author_name, self.prefix)
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="◀ Prev Module", style=discord.ButtonStyle.secondary, row=2)
+    async def prev_mod_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if self.page_idx <= 0:
+            self.page_idx = len(MODULE_ORDER) - 1
+        else:
+            self.page_idx -= 1
+        key = MODULE_ORDER[self.page_idx]
+        embed = build_module_embed(key, self.author_name, self.prefix, page_info=f"Module {self.page_idx + 1}/{len(MODULE_ORDER)}")
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="Next Module ▶", style=discord.ButtonStyle.secondary, row=2)
+    async def next_mod_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.page_idx = (self.page_idx + 1) % len(MODULE_ORDER)
+        key = MODULE_ORDER[self.page_idx]
+        embed = build_module_embed(key, self.author_name, self.prefix, page_info=f"Module {self.page_idx + 1}/{len(MODULE_ORDER)}")
+        await interaction.response.edit_message(embed=embed, view=self)
+
+    @discord.ui.button(label="Home", style=discord.ButtonStyle.secondary, emoji="🏠", row=2)
+    async def home_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
+        self.page_idx = -1
+        await interaction.response.edit_message(embed=build_home_embed(self.bot, self.author_name, self.prefix), view=self)
+
 
 class Help(commands.Cog):
-    """Modern, minimalist, and ultra-aesthetic help desk modeled after top-tier community bots."""
+    """Complete interactive help desk with search, quick setup, and paginated module browser."""
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    @commands.command(name="help", aliases=["h"], help="Display the clean interactive help desk.")
+    @commands.command(name="help", aliases=["h"], help="Display the complete interactive help desk.")
     async def help_cmd(self, ctx: commands.Context, *, search_query: str = None):
         prefix = ctx.prefix or "$"
 
         if search_query:
             clean = search_query.lower().strip()
+            if clean in ("setup", "quickstart", "start", "guide"):
+                return await ctx.send(embed=build_quickstart_embed(ctx.author.display_name, prefix))
+
             # 1. Exact or partial match on category key
-            for key, mod in MODULES.items():
-                if clean == key or clean in key or key in clean:
-                    desc = f"> {mod['description']}\n\n"
-                    for cmd, cmd_desc in mod["commands"]:
-                        desc += f"• **{cmd}**\n  └ *{cmd_desc}*\n"
-                    embed = standard_embed(title=mod["title"], description=desc, color=mod["color"])
-                    embed.set_footer(text=f"Category Help • Requested by {ctx.author.display_name}")
-                    return await ctx.send(embed=embed)
+            if clean in MODULES:
+                return await ctx.send(embed=build_module_embed(clean, ctx.author.display_name, prefix))
+            for key in MODULES:
+                if clean in key or key in clean:
+                    return await ctx.send(embed=build_module_embed(key, ctx.author.display_name, prefix))
 
-            # 2. Search commands across all modules
-            matches = []
-            for key, mod in MODULES.items():
-                for cmd, cmd_desc in mod["commands"]:
-                    if clean in cmd.lower() or clean in cmd_desc.lower():
-                        matches.append((cmd, cmd_desc, mod["title"]))
-
+            # 2. Search across MODULES and live bot command registry
+            matches = search_commands_everywhere(self.bot, search_query, prefix)
             if matches:
                 desc = f"> Found **{len(matches)}** matching commands for `{search_query}`:\n\n"
-                for cmd, cmd_desc, mod_title in matches[:12]:
-                    desc += f"• **{cmd}** [{mod_title.split()[0]}]\n  └ *{cmd_desc}*\n"
+                for cmd, cmd_desc, tag in matches[:15]:
+                    desc += f"• {cmd} [{tag}]\n  └ *{cmd_desc}*\n"
                 embed = standard_embed(
                     title=f"🔍 Command Search • \"{search_query}\"",
                     description=desc,
-                    color=0x5865F2
+                    color=0x5865F2,
                 )
                 embed.set_footer(text=f"Requested by {ctx.author.display_name}")
                 return await ctx.send(embed=embed)
 
-            return await ctx.send(embed=error_embed("No Matches", f"No command or category found matching `{search_query}`.\nRun `$help` to browse all categories."))
+            return await ctx.send(
+                embed=error_embed(
+                    "No Matches",
+                    f"No command or category found matching `{search_query}`.\nRun `{prefix}help` to browse all categories.",
+                )
+            )
 
-        latency = round(self.bot.latency * 1000)
-        total_cmds = len(self.bot.commands) + len(self.bot.tree.get_commands())
-        bot_name = self.bot.user.name if self.bot.user else "Kyoka Shop"
-
-        embed = standard_embed(
-            title=f"Hey, I'm {bot_name}",
-            description=(
-                "> Built for our community — keeping your server safe, active, and effortlessly connected.\n\n"
-                f"• **Latency:** `{latency}ms`\n"
-                f"• **Prefix:** `{prefix}` | **Slash:** `/`\n"
-                f"• **Available Commands:** `{total_cmds}`\n\n"
-                "Select a category below or search with `$help <command>`!"
-            ),
-            color=0x2B2D31
-        )
-        embed.set_footer(text=f"Requested by {ctx.author.display_name}")
-
+        embed = build_home_embed(self.bot, ctx.author.display_name, prefix)
         view = HelpView(self.bot, ctx.author.display_name, prefix)
         await ctx.send(embed=embed, view=view)
+
 
 async def setup(bot: commands.Bot):
     bot.help_command = None

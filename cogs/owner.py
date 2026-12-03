@@ -42,8 +42,10 @@ class Owner(commands.Cog):
     async def reload_cog(self, ctx: commands.Context, cog_name: str):
         cogs = [
             "moderation", "automod", "tickets", "welcomer", "giveaway", "gw_games",
-            "economy", "utility", "vouches", "trades", "shop", "fun", "help",
-            "owner", "ai_manager", "slash", "premium", "levels", "autoresponder"
+            "games_extra", "economy", "utility", "vouches", "trades", "shop", "fun",
+            "help", "owner", "ai_manager", "slash", "premium", "levels", "branding",
+            "autoresponder", "ltc", "feedback", "legit", "customer", "purchase_panel",
+            "shop_commands", "shop_pro", "bot_logs"
         ]
         
         target = cog_name.lower().replace("cogs.", "").strip()

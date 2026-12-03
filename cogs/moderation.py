@@ -4,6 +4,7 @@ import datetime
 import re
 from utils.embeds import success_embed, error_embed, info_embed, standard_embed
 from utils.database import db
+from utils.bot_logger import send_bot_log
 
 def parse_time(time_str: str) -> datetime.timedelta | None:
     match = re.match(r"^(\d+)([smhd])$", time_str.lower().strip())
@@ -36,6 +37,17 @@ class Moderation(commands.Cog):
                     await channel.send(embed=embed)
                 except Exception:
                     pass
+        try:
+            await send_bot_log(
+                self.bot,
+                guild,
+                "moderation",
+                embed.title or "Moderation Action",
+                embed.description or "",
+                color=embed.color.value if embed.color else None,
+            )
+        except Exception:
+            pass
 
     @commands.command(name="setmodlog", help="Set the channel where moderation actions will be logged.")
     @commands.has_permissions(administrator=True)

@@ -382,6 +382,107 @@ CREATE TABLE IF NOT EXISTS deal_audit_logs (
     details TEXT,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS bot_log_settings (
+    guild_id BIGINT PRIMARY KEY,
+    log_channel_id BIGINT,
+    enabled BOOLEAN DEFAULT TRUE,
+    log_commands BOOLEAN DEFAULT TRUE,
+    log_shop BOOLEAN DEFAULT TRUE,
+    log_moderation BOOLEAN DEFAULT TRUE,
+    log_messages BOOLEAN DEFAULT TRUE,
+    log_members BOOLEAN DEFAULT TRUE,
+    log_tickets BOOLEAN DEFAULT TRUE,
+    log_games BOOLEAN DEFAULT TRUE,
+    log_errors BOOLEAN DEFAULT TRUE,
+    log_server BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS shop_wishlists (
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    item_id INTEGER NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_active_coupons (
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    code TEXT NOT NULL,
+    discount_percent DOUBLE PRECISION NOT NULL,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_bundles (
+    id SERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    name TEXT NOT NULL,
+    price TEXT NOT NULL,
+    items_summary TEXT NOT NULL,
+    discount_note TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS shop_flash_sales (
+    guild_id BIGINT PRIMARY KEY,
+    percent DOUBLE PRECISION NOT NULL,
+    label TEXT DEFAULT 'Flash Sale',
+    ends_at BIGINT NOT NULL,
+    active BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS shop_loyalty_tiers (
+    guild_id BIGINT NOT NULL,
+    tier_name TEXT NOT NULL,
+    min_spend_usd DOUBLE PRECISION NOT NULL,
+    discount_percent DOUBLE PRECISION DEFAULT 5.0,
+    role_id BIGINT,
+    PRIMARY KEY (guild_id, tier_name)
+);
+
+CREATE TABLE IF NOT EXISTS shop_store_credit (
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    balance_usd DOUBLE PRECISION DEFAULT 0.0,
+    PRIMARY KEY (guild_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_giftcards (
+    code TEXT PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    amount_usd DOUBLE PRECISION NOT NULL,
+    created_by BIGINT NOT NULL,
+    redeemed_by BIGINT,
+    redeemed_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS shop_mystery_boxes (
+    id SERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    name TEXT NOT NULL,
+    price_usd DOUBLE PRECISION NOT NULL,
+    rewards_json TEXT NOT NULL,
+    description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS shop_referrals (
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    referrer_id BIGINT NOT NULL,
+    rewarded BOOLEAN DEFAULT FALSE,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_faqs (
+    id SERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL
+);
 """
 
 SQLITE_SCHEMA = """
@@ -726,6 +827,107 @@ CREATE TABLE IF NOT EXISTS deal_audit_logs (
     details TEXT,
     timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE IF NOT EXISTS bot_log_settings (
+    guild_id INTEGER PRIMARY KEY,
+    log_channel_id INTEGER,
+    enabled BOOLEAN DEFAULT 1,
+    log_commands BOOLEAN DEFAULT 1,
+    log_shop BOOLEAN DEFAULT 1,
+    log_moderation BOOLEAN DEFAULT 1,
+    log_messages BOOLEAN DEFAULT 1,
+    log_members BOOLEAN DEFAULT 1,
+    log_tickets BOOLEAN DEFAULT 1,
+    log_games BOOLEAN DEFAULT 1,
+    log_errors BOOLEAN DEFAULT 1,
+    log_server BOOLEAN DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS shop_wishlists (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    item_id INTEGER NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS user_active_coupons (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    discount_percent REAL NOT NULL,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_bundles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    price TEXT NOT NULL,
+    items_summary TEXT NOT NULL,
+    discount_note TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS shop_flash_sales (
+    guild_id INTEGER PRIMARY KEY,
+    percent REAL NOT NULL,
+    label TEXT DEFAULT 'Flash Sale',
+    ends_at INTEGER NOT NULL,
+    active BOOLEAN DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS shop_loyalty_tiers (
+    guild_id INTEGER NOT NULL,
+    tier_name TEXT NOT NULL,
+    min_spend_usd REAL NOT NULL,
+    discount_percent REAL DEFAULT 5.0,
+    role_id INTEGER,
+    PRIMARY KEY (guild_id, tier_name)
+);
+
+CREATE TABLE IF NOT EXISTS shop_store_credit (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    balance_usd REAL DEFAULT 0.0,
+    PRIMARY KEY (guild_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_giftcards (
+    code TEXT PRIMARY KEY,
+    guild_id INTEGER NOT NULL,
+    amount_usd REAL NOT NULL,
+    created_by INTEGER NOT NULL,
+    redeemed_by INTEGER,
+    redeemed_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS shop_mystery_boxes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    price_usd REAL NOT NULL,
+    rewards_json TEXT NOT NULL,
+    description TEXT
+);
+
+CREATE TABLE IF NOT EXISTS shop_referrals (
+    guild_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    referrer_id INTEGER NOT NULL,
+    rewarded BOOLEAN DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (guild_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS shop_faqs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    guild_id INTEGER NOT NULL,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL
+);
 """
 
 class Database:
@@ -737,6 +939,7 @@ class Database:
         self._staff_cache: Dict[int, str] = {}
         self._premium_cache: Dict[int, Dict[str, Any]] = {}
         self._spam_cache = set()
+        self._bot_log_cache: Dict[int, Dict[str, Any]] = {}
 
     async def init(self):
         """Initialize database connection to Supabase PostgreSQL with SQLite fallback."""
@@ -3738,6 +3941,734 @@ class Database:
                     banner_url=excluded.banner_url, bio=excluded.bio, color=excluded.color
                 """, values)
                 await db.commit()
+
+    # ==========================================
+    # SHOP ENHANCEMENTS (EDIT, SEARCH, WISHLIST, COUPONS, BUNDLES)
+    # ==========================================
+    async def update_shop_item(
+        self, guild_id: int, item_id: int,
+        name: str = None, price: str = None, category: str = None, description: str = None
+    ) -> bool:
+        existing = await self.get_shop_item(item_id)
+        if not existing or int(existing["guild_id"]) != int(guild_id):
+            return False
+        new_name = name if name is not None else existing["name"]
+        new_price = price if price is not None else existing["price"]
+        new_category = category if category is not None else existing["category"]
+        new_desc = description if description is not None else existing.get("description", "")
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute("""
+                    UPDATE shop_items SET name = $1, price = $2, category = $3, description = $4
+                    WHERE id = $5 AND guild_id = $6
+                """, new_name, new_price, new_category, new_desc, item_id, guild_id)
+                return "UPDATE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("""
+                    UPDATE shop_items SET name = ?, price = ?, category = ?, description = ?
+                    WHERE id = ? AND guild_id = ?
+                """, (new_name, new_price, new_category, new_desc, item_id, guild_id))
+                await db.commit()
+                return cur.rowcount > 0
+
+    async def search_shop_items(self, guild_id: int, query: str) -> List[Dict[str, Any]]:
+        q = f"%{query.strip()}%"
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("""
+                    SELECT * FROM shop_items
+                    WHERE guild_id = $1 AND (name ILIKE $2 OR category ILIKE $2 OR COALESCE(description, '') ILIKE $2)
+                    ORDER BY id ASC
+                """, guild_id, q)
+                return [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("""
+                    SELECT * FROM shop_items
+                    WHERE guild_id = ? AND (LOWER(name) LIKE LOWER(?) OR LOWER(category) LIKE LOWER(?) OR LOWER(COALESCE(description, '')) LIKE LOWER(?))
+                    ORDER BY id ASC
+                """, (guild_id, q, q, q))
+                rows = await cur.fetchall()
+                return [dict(r) for r in rows]
+
+    async def update_cart_quantity(self, guild_id: int, user_id: int, item_id: int, quantity: int) -> bool:
+        if quantity <= 0:
+            return await self.remove_from_cart(guild_id, user_id, item_id)
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute("""
+                    UPDATE shopping_carts SET quantity = $1 WHERE guild_id = $2 AND user_id = $3 AND item_id = $4
+                """, quantity, guild_id, user_id, item_id)
+                return "UPDATE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("""
+                    UPDATE shopping_carts SET quantity = ? WHERE guild_id = ? AND user_id = ? AND item_id = ?
+                """, (quantity, guild_id, user_id, item_id))
+                await db.commit()
+                return cur.rowcount > 0
+
+    async def list_coupons(self, guild_id: int) -> List[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("SELECT * FROM shop_coupons WHERE guild_id = $1 ORDER BY id DESC", guild_id)
+                return [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_coupons WHERE guild_id = ? ORDER BY id DESC", (guild_id,))
+                rows = await cur.fetchall()
+                return [dict(r) for r in rows]
+
+    async def set_active_coupon(self, guild_id: int, user_id: int, code: str, discount_percent: float) -> bool:
+        clean = code.strip().upper()
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("""
+                    INSERT INTO user_active_coupons (guild_id, user_id, code, discount_percent)
+                    VALUES ($1, $2, $3, $4)
+                    ON CONFLICT (guild_id, user_id) DO UPDATE SET
+                        code = EXCLUDED.code, discount_percent = EXCLUDED.discount_percent, applied_at = CURRENT_TIMESTAMP
+                """, guild_id, user_id, clean, float(discount_percent))
+                return True
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("""
+                    INSERT INTO user_active_coupons (guild_id, user_id, code, discount_percent)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(guild_id, user_id) DO UPDATE SET
+                        code = excluded.code, discount_percent = excluded.discount_percent, applied_at = CURRENT_TIMESTAMP
+                """, (guild_id, user_id, clean, float(discount_percent)))
+                await db.commit()
+                return True
+
+    async def get_active_coupon(self, guild_id: int, user_id: int) -> Optional[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                row = await conn.fetchrow(
+                    "SELECT * FROM user_active_coupons WHERE guild_id = $1 AND user_id = $2",
+                    guild_id, user_id
+                )
+                return dict(row) if row else None
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute(
+                    "SELECT * FROM user_active_coupons WHERE guild_id = ? AND user_id = ?",
+                    (guild_id, user_id)
+                )
+                row = await cur.fetchone()
+                return dict(row) if row else None
+
+    async def clear_active_coupon(self, guild_id: int, user_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute(
+                    "DELETE FROM user_active_coupons WHERE guild_id = $1 AND user_id = $2",
+                    guild_id, user_id
+                )
+                return "DELETE" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute(
+                    "DELETE FROM user_active_coupons WHERE guild_id = ? AND user_id = ?",
+                    (guild_id, user_id)
+                )
+                await db.commit()
+                return cur.rowcount > 0
+
+    async def add_to_wishlist(self, guild_id: int, user_id: int, item_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("""
+                    INSERT INTO shop_wishlists (guild_id, user_id, item_id)
+                    VALUES ($1, $2, $3) ON CONFLICT (guild_id, user_id, item_id) DO NOTHING
+                """, guild_id, user_id, item_id)
+                return True
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("""
+                    INSERT OR IGNORE INTO shop_wishlists (guild_id, user_id, item_id)
+                    VALUES (?, ?, ?)
+                """, (guild_id, user_id, item_id))
+                await db.commit()
+                return True
+
+    async def remove_from_wishlist(self, guild_id: int, user_id: int, item_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute(
+                    "DELETE FROM shop_wishlists WHERE guild_id = $1 AND user_id = $2 AND item_id = $3",
+                    guild_id, user_id, item_id
+                )
+                return "DELETE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute(
+                    "DELETE FROM shop_wishlists WHERE guild_id = ? AND user_id = ? AND item_id = ?",
+                    (guild_id, user_id, item_id)
+                )
+                await db.commit()
+                return cur.rowcount > 0
+
+    async def get_wishlist(self, guild_id: int, user_id: int) -> List[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("""
+                    SELECT w.item_id, w.created_at, i.name, i.price, i.category, i.description
+                    FROM shop_wishlists w
+                    JOIN shop_items i ON w.item_id = i.id
+                    WHERE w.guild_id = $1 AND w.user_id = $2
+                    ORDER BY w.created_at DESC
+                """, guild_id, user_id)
+                return [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("""
+                    SELECT w.item_id, w.created_at, i.name, i.price, i.category, i.description
+                    FROM shop_wishlists w
+                    JOIN shop_items i ON w.item_id = i.id
+                    WHERE w.guild_id = ? AND w.user_id = ?
+                    ORDER BY w.created_at DESC
+                """, (guild_id, user_id))
+                rows = await cur.fetchall()
+                return [dict(r) for r in rows]
+
+    async def clear_wishlist(self, guild_id: int, user_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("DELETE FROM shop_wishlists WHERE guild_id = $1 AND user_id = $2", guild_id, user_id)
+                return True
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("DELETE FROM shop_wishlists WHERE guild_id = ? AND user_id = ?", (guild_id, user_id))
+                await db.commit()
+                return True
+
+    async def get_item_wishlist_users(self, guild_id: int, item_name_or_id: Any) -> List[int]:
+        if isinstance(item_name_or_id, int) or str(item_name_or_id).isdigit():
+            item_id = int(item_name_or_id)
+            if self.is_postgres and self.pool:
+                async with self.pool.acquire() as conn:
+                    rows = await conn.fetch("SELECT user_id FROM shop_wishlists WHERE guild_id = $1 AND item_id = $2", guild_id, item_id)
+                    return [int(r["user_id"]) for r in rows]
+            else:
+                async with aiosqlite.connect(self.sqlite_path) as db:
+                    cur = await db.execute("SELECT user_id FROM shop_wishlists WHERE guild_id = ? AND item_id = ?", (guild_id, item_id))
+                    rows = await cur.fetchall()
+                    return [int(r[0]) for r in rows]
+        else:
+            q = f"%{str(item_name_or_id).strip()}%"
+            if self.is_postgres and self.pool:
+                async with self.pool.acquire() as conn:
+                    rows = await conn.fetch("""
+                        SELECT DISTINCT w.user_id FROM shop_wishlists w
+                        JOIN shop_items i ON w.item_id = i.id
+                        WHERE w.guild_id = $1 AND LOWER(i.name) LIKE LOWER($2)
+                    """, guild_id, q)
+                    return [int(r["user_id"]) for r in rows]
+            else:
+                async with aiosqlite.connect(self.sqlite_path) as db:
+                    cur = await db.execute("""
+                        SELECT DISTINCT w.user_id FROM shop_wishlists w
+                        JOIN shop_items i ON w.item_id = i.id
+                        WHERE w.guild_id = ? AND LOWER(i.name) LIKE LOWER(?)
+                    """, (guild_id, q))
+                    rows = await cur.fetchall()
+                    return [int(r[0]) for r in rows]
+
+    async def add_shop_bundle(self, guild_id: int, name: str, price: str, items_summary: str, discount_note: str = "") -> int:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                bid = await conn.fetchval("""
+                    INSERT INTO shop_bundles (guild_id, name, price, items_summary, discount_note)
+                    VALUES ($1, $2, $3, $4, $5) RETURNING id
+                """, guild_id, name, price, items_summary, discount_note)
+                return bid
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("""
+                    INSERT INTO shop_bundles (guild_id, name, price, items_summary, discount_note)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (guild_id, name, price, items_summary, discount_note))
+                await db.commit()
+                return cur.lastrowid
+
+    async def get_shop_bundles(self, guild_id: int) -> List[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("SELECT * FROM shop_bundles WHERE guild_id = $1 ORDER BY id ASC", guild_id)
+                return [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_bundles WHERE guild_id = ? ORDER BY id ASC", (guild_id,))
+                rows = await cur.fetchall()
+                return [dict(r) for r in rows]
+
+    async def get_shop_bundle(self, bundle_id: int) -> Optional[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                row = await conn.fetchrow("SELECT * FROM shop_bundles WHERE id = $1", bundle_id)
+                return dict(row) if row else None
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_bundles WHERE id = ?", (bundle_id,))
+                row = await cur.fetchone()
+                return dict(row) if row else None
+
+    async def remove_shop_bundle(self, guild_id: int, bundle_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute("DELETE FROM shop_bundles WHERE id = $1 AND guild_id = $2", bundle_id, guild_id)
+                return "DELETE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("DELETE FROM shop_bundles WHERE id = ? AND guild_id = ?", (bundle_id, guild_id))
+                await db.commit()
+                return cur.rowcount > 0
+
+    # ==========================================
+    # UNIFIED BOT LOGS SETTINGS
+    # ==========================================
+    @staticmethod
+    def _default_bot_log_settings(guild_id: int) -> Dict[str, Any]:
+        return {
+            "guild_id": guild_id,
+            "log_channel_id": None,
+            "enabled": True,
+            "log_commands": True,
+            "log_shop": True,
+            "log_moderation": True,
+            "log_messages": True,
+            "log_members": True,
+            "log_tickets": True,
+            "log_games": True,
+            "log_errors": True,
+            "log_server": True,
+        }
+
+    async def get_bot_log_settings(self, guild_id: int) -> Dict[str, Any]:
+        cached = self._bot_log_cache.get(guild_id)
+        if cached is not None:
+            return dict(cached)
+        defaults = self._default_bot_log_settings(guild_id)
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                row = await conn.fetchrow("SELECT * FROM bot_log_settings WHERE guild_id = $1", guild_id)
+                result = {**defaults, **{k: bool(v) if k != "guild_id" and k != "log_channel_id" and v is not None else v for k, v in dict(row).items()}} if row else defaults
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM bot_log_settings WHERE guild_id = ?", (guild_id,))
+                row = await cur.fetchone()
+                result = {**defaults, **{k: bool(v) if k != "guild_id" and k != "log_channel_id" and v is not None else v for k, v in dict(row).items()}} if row else defaults
+        self._bot_log_cache[guild_id] = dict(result)
+        return dict(result)
+
+    async def _save_bot_log_settings(self, guild_id: int, cfg: Dict[str, Any]) -> Dict[str, Any]:
+        cols = [
+            "log_channel_id", "enabled", "log_commands", "log_shop",
+            "log_moderation", "log_messages", "log_members", "log_tickets",
+            "log_games", "log_errors", "log_server"
+        ]
+        vals = [cfg.get("log_channel_id")] + [bool(cfg.get(c, True)) for c in cols[1:]]
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("""
+                    INSERT INTO bot_log_settings (
+                        guild_id, log_channel_id, enabled, log_commands, log_shop,
+                        log_moderation, log_messages, log_members, log_tickets,
+                        log_games, log_errors, log_server
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                    ON CONFLICT (guild_id) DO UPDATE SET
+                        log_channel_id = EXCLUDED.log_channel_id,
+                        enabled = EXCLUDED.enabled,
+                        log_commands = EXCLUDED.log_commands,
+                        log_shop = EXCLUDED.log_shop,
+                        log_moderation = EXCLUDED.log_moderation,
+                        log_messages = EXCLUDED.log_messages,
+                        log_members = EXCLUDED.log_members,
+                        log_tickets = EXCLUDED.log_tickets,
+                        log_games = EXCLUDED.log_games,
+                        log_errors = EXCLUDED.log_errors,
+                        log_server = EXCLUDED.log_server
+                """, guild_id, *vals)
+        else:
+            sqlite_vals = [vals[0]] + [1 if v else 0 for v in vals[1:]]
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("""
+                    INSERT INTO bot_log_settings (
+                        guild_id, log_channel_id, enabled, log_commands, log_shop,
+                        log_moderation, log_messages, log_members, log_tickets,
+                        log_games, log_errors, log_server
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(guild_id) DO UPDATE SET
+                        log_channel_id = excluded.log_channel_id,
+                        enabled = excluded.enabled,
+                        log_commands = excluded.log_commands,
+                        log_shop = excluded.log_shop,
+                        log_moderation = excluded.log_moderation,
+                        log_messages = excluded.log_messages,
+                        log_members = excluded.log_members,
+                        log_tickets = excluded.log_tickets,
+                        log_games = excluded.log_games,
+                        log_errors = excluded.log_errors,
+                        log_server = excluded.log_server
+                """, (guild_id, *sqlite_vals))
+                await db.commit()
+        self._bot_log_cache[guild_id] = dict(cfg)
+        return dict(cfg)
+
+    async def set_bot_log_channel(self, guild_id: int, channel_id: Optional[int]) -> Dict[str, Any]:
+        cfg = await self.get_bot_log_settings(guild_id)
+        cfg["log_channel_id"] = channel_id
+        if channel_id is not None:
+            cfg["enabled"] = True
+        return await self._save_bot_log_settings(guild_id, cfg)
+
+    async def set_bot_log_toggle(self, guild_id: int, key: str, value: bool) -> Dict[str, Any]:
+        valid = {
+            "enabled", "log_commands", "log_shop", "log_moderation",
+            "log_messages", "log_members", "log_tickets", "log_games",
+            "log_errors", "log_server"
+        }
+        if key not in valid:
+            raise ValueError(f"Unknown bot log setting: {key}")
+        cfg = await self.get_bot_log_settings(guild_id)
+        cfg[key] = bool(value)
+        return await self._save_bot_log_settings(guild_id, cfg)
+
+    async def set_all_bot_log_toggles(self, guild_id: int, value: bool) -> Dict[str, Any]:
+        cfg = await self.get_bot_log_settings(guild_id)
+        for key in (
+            "enabled", "log_commands", "log_shop", "log_moderation",
+            "log_messages", "log_members", "log_tickets", "log_games",
+            "log_errors", "log_server"
+        ):
+            cfg[key] = bool(value)
+        return await self._save_bot_log_settings(guild_id, cfg)
+
+    async def reset_bot_log_settings(self, guild_id: int) -> Dict[str, Any]:
+        defaults = self._default_bot_log_settings(guild_id)
+        return await self._save_bot_log_settings(guild_id, defaults)
+
+    # ==========================================
+    # SHOP PRO (FLASH SALES, LOYALTY TIERS, CREDIT, GIFTCARDS, MYSTERY BOXES, REFERRALS, FAQS)
+    # ==========================================
+    async def set_flash_sale(self, guild_id: int, percent: float, ends_at: int, label: str = "Flash Sale") -> Dict[str, Any]:
+        pct = max(1.0, min(90.0, float(percent)))
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("""
+                    INSERT INTO shop_flash_sales (guild_id, percent, label, ends_at, active)
+                    VALUES ($1, $2, $3, $4, TRUE)
+                    ON CONFLICT (guild_id) DO UPDATE SET
+                        percent = EXCLUDED.percent, label = EXCLUDED.label, ends_at = EXCLUDED.ends_at, active = TRUE
+                """, guild_id, pct, label, int(ends_at))
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("""
+                    INSERT INTO shop_flash_sales (guild_id, percent, label, ends_at, active)
+                    VALUES (?, ?, ?, ?, 1)
+                    ON CONFLICT(guild_id) DO UPDATE SET
+                        percent = excluded.percent, label = excluded.label, ends_at = excluded.ends_at, active = 1
+                """, (guild_id, pct, label, int(ends_at)))
+                await db.commit()
+        return {"guild_id": guild_id, "percent": pct, "label": label, "ends_at": int(ends_at), "active": True}
+
+    async def get_active_flash_sale(self, guild_id: int) -> Optional[Dict[str, Any]]:
+        now_ts = int(time.time())
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                row = await conn.fetchrow("SELECT * FROM shop_flash_sales WHERE guild_id = $1 AND active = TRUE", guild_id)
+                data = dict(row) if row else None
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_flash_sales WHERE guild_id = ? AND active = 1", (guild_id,))
+                row = await cur.fetchone()
+                data = dict(row) if row else None
+        if not data or int(data["ends_at"]) <= now_ts:
+            return None
+        return data
+
+    async def stop_flash_sale(self, guild_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute("UPDATE shop_flash_sales SET active = FALSE WHERE guild_id = $1", guild_id)
+                return "UPDATE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("UPDATE shop_flash_sales SET active = 0 WHERE guild_id = ?", (guild_id,))
+                await db.commit()
+                return cur.rowcount > 0
+
+    async def upsert_loyalty_tier(
+        self, guild_id: int, tier_name: str, min_spend_usd: float, discount_percent: float, role_id: Optional[int] = None
+    ) -> bool:
+        clean = tier_name.strip()
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("""
+                    INSERT INTO shop_loyalty_tiers (guild_id, tier_name, min_spend_usd, discount_percent, role_id)
+                    VALUES ($1, $2, $3, $4, $5)
+                    ON CONFLICT (guild_id, tier_name) DO UPDATE SET
+                        min_spend_usd = EXCLUDED.min_spend_usd,
+                        discount_percent = EXCLUDED.discount_percent,
+                        role_id = EXCLUDED.role_id
+                """, guild_id, clean, float(min_spend_usd), float(discount_percent), role_id)
+                return True
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("""
+                    INSERT INTO shop_loyalty_tiers (guild_id, tier_name, min_spend_usd, discount_percent, role_id)
+                    VALUES (?, ?, ?, ?, ?)
+                    ON CONFLICT(guild_id, tier_name) DO UPDATE SET
+                        min_spend_usd = excluded.min_spend_usd,
+                        discount_percent = excluded.discount_percent,
+                        role_id = excluded.role_id
+                """, (guild_id, clean, float(min_spend_usd), float(discount_percent), role_id))
+                await db.commit()
+                return True
+
+    async def get_loyalty_tiers(self, guild_id: int) -> List[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("SELECT * FROM shop_loyalty_tiers WHERE guild_id = $1 ORDER BY min_spend_usd ASC", guild_id)
+                return [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_loyalty_tiers WHERE guild_id = ? ORDER BY min_spend_usd ASC", (guild_id,))
+                rows = await cur.fetchall()
+                return [dict(r) for r in rows]
+
+    async def remove_loyalty_tier(self, guild_id: int, tier_name: str) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute("DELETE FROM shop_loyalty_tiers WHERE guild_id = $1 AND LOWER(tier_name) = LOWER($2)", guild_id, tier_name.strip())
+                return "DELETE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("DELETE FROM shop_loyalty_tiers WHERE guild_id = ? AND LOWER(tier_name) = LOWER(?)", (guild_id, tier_name.strip()))
+                await db.commit()
+                return cur.rowcount > 0
+
+    async def get_user_loyalty_tier(self, guild_id: int, user_id: int) -> Optional[Dict[str, Any]]:
+        tiers = await self.get_loyalty_tiers(guild_id)
+        if not tiers:
+            return None
+        spend = await self.get_customer_lifetime_spend(guild_id, user_id)
+        earned = None
+        for t in tiers:
+            if spend >= float(t["min_spend_usd"]):
+                earned = t
+        return earned
+
+    async def get_store_credit(self, guild_id: int, user_id: int) -> float:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                val = await conn.fetchval("SELECT balance_usd FROM shop_store_credit WHERE guild_id = $1 AND user_id = $2", guild_id, user_id)
+                return round(float(val or 0.0), 2)
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("SELECT balance_usd FROM shop_store_credit WHERE guild_id = ? AND user_id = ?", (guild_id, user_id))
+                row = await cur.fetchone()
+                return round(float(row[0] or 0.0), 2) if row else 0.0
+
+    async def add_store_credit(self, guild_id: int, user_id: int, delta_usd: float) -> float:
+        curr = await self.get_store_credit(guild_id, user_id)
+        new_bal = round(max(0.0, curr + float(delta_usd)), 2)
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("""
+                    INSERT INTO shop_store_credit (guild_id, user_id, balance_usd)
+                    VALUES ($1, $2, $3)
+                    ON CONFLICT (guild_id, user_id) DO UPDATE SET balance_usd = EXCLUDED.balance_usd
+                """, guild_id, user_id, new_bal)
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("""
+                    INSERT INTO shop_store_credit (guild_id, user_id, balance_usd)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(guild_id, user_id) DO UPDATE SET balance_usd = excluded.balance_usd
+                """, (guild_id, user_id, new_bal))
+                await db.commit()
+        return new_bal
+
+    async def create_giftcard(self, guild_id: int, code: str, amount_usd: float, created_by: int) -> str:
+        clean = code.strip().upper()
+        amt = round(max(0.01, float(amount_usd)), 2)
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                await conn.execute("""
+                    INSERT INTO shop_giftcards (code, guild_id, amount_usd, created_by)
+                    VALUES ($1, $2, $3, $4)
+                """, clean, guild_id, amt, created_by)
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                await db.execute("""
+                    INSERT INTO shop_giftcards (code, guild_id, amount_usd, created_by)
+                    VALUES (?, ?, ?, ?)
+                """, (clean, guild_id, amt, created_by))
+                await db.commit()
+        return clean
+
+    async def redeem_giftcard(self, guild_id: int, user_id: int, code: str) -> Tuple[bool, float, str]:
+        clean = code.strip().upper()
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                row = await conn.fetchrow("SELECT * FROM shop_giftcards WHERE code = $1 AND guild_id = $2", clean, guild_id)
+                if not row:
+                    return False, 0.0, "Gift card code does not exist in this server."
+                if row["redeemed_by"] is not None:
+                    return False, 0.0, "This gift card has already been redeemed."
+                amt = round(float(row["amount_usd"]), 2)
+                await conn.execute("UPDATE shop_giftcards SET redeemed_by = $1, redeemed_at = CURRENT_TIMESTAMP WHERE code = $2", user_id, clean)
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_giftcards WHERE code = ? AND guild_id = ?", (clean, guild_id))
+                row = await cur.fetchone()
+                if not row:
+                    return False, 0.0, "Gift card code does not exist in this server."
+                if row["redeemed_by"] is not None:
+                    return False, 0.0, "This gift card has already been redeemed."
+                amt = round(float(row["amount_usd"]), 2)
+                await db.execute("UPDATE shop_giftcards SET redeemed_by = ?, redeemed_at = CURRENT_TIMESTAMP WHERE code = ?", (user_id, clean))
+                await db.commit()
+        new_bal = await self.add_store_credit(guild_id, user_id, amt)
+        return True, amt, f"Redeemed **${amt:.2f}** store credit! New balance: **${new_bal:.2f}**."
+
+    async def list_giftcards(self, guild_id: int) -> List[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("SELECT * FROM shop_giftcards WHERE guild_id = $1 ORDER BY created_at DESC LIMIT 25", guild_id)
+                return [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_giftcards WHERE guild_id = ? ORDER BY created_at DESC LIMIT 25", (guild_id,))
+                rows = await cur.fetchall()
+                return [dict(r) for r in rows]
+
+    async def add_mystery_box(self, guild_id: int, name: str, price_usd: float, rewards_list: List[str], description: str = "") -> int:
+        payload = json.dumps([r.strip() for r in rewards_list if r.strip()])
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                mid = await conn.fetchval("""
+                    INSERT INTO shop_mystery_boxes (guild_id, name, price_usd, rewards_json, description)
+                    VALUES ($1, $2, $3, $4, $5) RETURNING id
+                """, guild_id, name, float(price_usd), payload, description)
+                return mid
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("""
+                    INSERT INTO shop_mystery_boxes (guild_id, name, price_usd, rewards_json, description)
+                    VALUES (?, ?, ?, ?, ?)
+                """, (guild_id, name, float(price_usd), payload, description))
+                await db.commit()
+                return cur.lastrowid
+
+    async def get_mystery_boxes(self, guild_id: int) -> List[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("SELECT * FROM shop_mystery_boxes WHERE guild_id = $1 ORDER BY id ASC", guild_id)
+                out = [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_mystery_boxes WHERE guild_id = ? ORDER BY id ASC", (guild_id,))
+                rows = await cur.fetchall()
+                out = [dict(r) for r in rows]
+        for box in out:
+            try:
+                box["rewards"] = json.loads(box.get("rewards_json") or "[]")
+            except Exception:
+                box["rewards"] = []
+        return out
+
+    async def remove_mystery_box(self, guild_id: int, box_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute("DELETE FROM shop_mystery_boxes WHERE id = $1 AND guild_id = $2", box_id, guild_id)
+                return "DELETE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("DELETE FROM shop_mystery_boxes WHERE id = ? AND guild_id = ?", (box_id, guild_id))
+                await db.commit()
+                return cur.rowcount > 0
+
+    async def register_referral(self, guild_id: int, user_id: int, referrer_id: int) -> Tuple[bool, str]:
+        if user_id == referrer_id:
+            return False, "You cannot refer yourself."
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                existing = await conn.fetchrow("SELECT referrer_id FROM shop_referrals WHERE guild_id = $1 AND user_id = $2", guild_id, user_id)
+                if existing:
+                    return False, "You have already claimed a referral in this server."
+                await conn.execute("INSERT INTO shop_referrals (guild_id, user_id, referrer_id) VALUES ($1, $2, $3)", guild_id, user_id, referrer_id)
+                return True, f"Linked <@{referrer_id}> as your referrer!"
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("SELECT referrer_id FROM shop_referrals WHERE guild_id = ? AND user_id = ?", (guild_id, user_id))
+                if await cur.fetchone():
+                    return False, "You have already claimed a referral in this server."
+                await db.execute("INSERT INTO shop_referrals (guild_id, user_id, referrer_id) VALUES (?, ?, ?)", (guild_id, user_id, referrer_id))
+                await db.commit()
+                return True, f"Linked <@{referrer_id}> as your referrer!"
+
+    async def get_referral_stats(self, guild_id: int, referrer_id: int) -> Dict[str, Any]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                total = await conn.fetchval("SELECT COUNT(*) FROM shop_referrals WHERE guild_id = $1 AND referrer_id = $2", guild_id, referrer_id)
+                rewarded = await conn.fetchval("SELECT COUNT(*) FROM shop_referrals WHERE guild_id = $1 AND referrer_id = $2 AND rewarded = TRUE", guild_id, referrer_id)
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur1 = await db.execute("SELECT COUNT(*) FROM shop_referrals WHERE guild_id = ? AND referrer_id = ?", (guild_id, referrer_id))
+                total = (await cur1.fetchone())[0]
+                cur2 = await db.execute("SELECT COUNT(*) FROM shop_referrals WHERE guild_id = ? AND referrer_id = ? AND rewarded = 1", (guild_id, referrer_id))
+                rewarded = (await cur2.fetchone())[0]
+        return {"total_referred": int(total or 0), "rewarded_count": int(rewarded or 0)}
+
+    async def add_shop_faq(self, guild_id: int, question: str, answer: str) -> int:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                fid = await conn.fetchval("INSERT INTO shop_faqs (guild_id, question, answer) VALUES ($1, $2, $3) RETURNING id", guild_id, question.strip(), answer.strip())
+                return fid
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("INSERT INTO shop_faqs (guild_id, question, answer) VALUES (?, ?, ?)", (guild_id, question.strip(), answer.strip()))
+                await db.commit()
+                return cur.lastrowid
+
+    async def get_shop_faqs(self, guild_id: int) -> List[Dict[str, Any]]:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                rows = await conn.fetch("SELECT * FROM shop_faqs WHERE guild_id = $1 ORDER BY id ASC", guild_id)
+                return [dict(r) for r in rows]
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                db.row_factory = aiosqlite.Row
+                cur = await db.execute("SELECT * FROM shop_faqs WHERE guild_id = ? ORDER BY id ASC", (guild_id,))
+                rows = await cur.fetchall()
+                return [dict(r) for r in rows]
+
+    async def remove_shop_faq(self, guild_id: int, faq_id: int) -> bool:
+        if self.is_postgres and self.pool:
+            async with self.pool.acquire() as conn:
+                res = await conn.execute("DELETE FROM shop_faqs WHERE id = $1 AND guild_id = $2", faq_id, guild_id)
+                return "DELETE 1" in res
+        else:
+            async with aiosqlite.connect(self.sqlite_path) as db:
+                cur = await db.execute("DELETE FROM shop_faqs WHERE id = ? AND guild_id = ?", (faq_id, guild_id))
+                await db.commit()
+                return cur.rowcount > 0
 
 
 db = Database()
